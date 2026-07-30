@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Projects · SCEAD Workspace{% endblock %}
+{% block content %}
+
+<div class="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-4">
+  <h2 class="text-lg font-bold text-slate-800">🏗️ Projects <span class="text-sm font-normal text-slate-500">({{ active_count }} active, {{ completed_count }} completed)</span></h2>
+  <div class="flex gap-2 flex-wrap items-center">
+    <form method="get" class="flex gap-1">
+      <input type="hidden" name="status" value="{{ status_filter }}">
+      <input type="text" name="q" value="{{ search_q }}" placeholder="Search client name or ID..." class="p-1.5 border rounded text-xs w-52">
+      <button class="bg-slate-800 text-white text-[10px] font-bold px-2 rounded uppercase">Search</button>
+    </form>
+    <div class="flex gap-1 text-[10px] font-bold uppercase flex-wrap">
+      <a href="{{ url_for('projects.list_projects', q=search_q) }}" class="px-2 py-1 rounded {% if not status_filter %}bg-slate-800 text-white{% else %}bg-slate-100 text-slate-600{% endif %}">All</a>
+      {% for key, (label, _color) in status_options.items() %}
+      <a href="{{ url_for('projects.list_projects', status=key, q=search_q) }}" class="px-2 py-1 rounded {% if status_filter==key %}bg-slate-800 text-white{% else %}bg-slate-100 text-slate-600{% endif %}">{{ label }}</a>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+  {% for p in projects_list %}
+  <a href="{{ url_for('projects.detail_project', pid=p.project_id) }}" class="bg-white rounded-xl shadow border border-slate-200 p-5 hover:shadow-lg transition-shadow block">
+    <div class="flex justify-between items-start mb-2">
+      <span class="font-mono text-xs font-bold text-blue-700">{{ p.project_id }}</span>
+      <span class="px-2 py-0.5 rounded-full border text-[10px] font-bold {{ p.badge.classes }}">{{ p.badge.label }}</span>
+    </div>
+    <h3 class="font-bold text-slate-800 text-sm mb-1">{{ p.title }}</h3>
+    <p class="text-xs text-slate-500 mb-3">{{ p.first_name }} {{ p.last_name }} · {{ p.mobile }}</p>
+    <div class="w-full bg-slate-100 rounded-full h-2 mb-1">
+      <div class="bg-indigo-600 h-2 rounded-full" style="width:{{ p.progress_percent }}%"></div>
+    </div>
+    <div class="flex justify-between text-[10px] text-slate-400">
+      <span>{{ p.progress_percent }}% complete</span>
+      <span class="fin-figure">Budget: ₹{{ "%.0f"|format(p.budget) }}</span>
+    </div>
+  </a>
+  {% else %}
+  <div class="col-span-full bg-white rounded-xl shadow border border-slate-200 p-8 text-center text-slate-400 font-medium">
+    No projects yet. Accept a quotation and convert it into a project to see it here.
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

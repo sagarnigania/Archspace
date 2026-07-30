@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}Activity Log · ArchSpace{% endblock %}
+{% block content %}
+
+<div class="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-4">
+  <div>
+    <a href="{{ url_for('accounts.list_accounts') }}" class="text-xs text-slate-500 hover:text-blue-600">← Back to Team</a>
+    <h2 class="text-lg font-bold text-slate-800 mt-1">🕓 Platform Activity Log</h2>
+    <p class="text-xs text-slate-500 mt-0.5">Every login, create, edit, delete, and approval across the platform. Admin-only.</p>
+  </div>
+  <form method="get" class="flex flex-wrap gap-2 items-center text-xs">
+    <input type="text" name="username" value="{{ username_filter }}" placeholder="Filter by username..." class="p-1.5 border rounded text-xs w-44">
+    <select name="action" onchange="this.form.submit()" class="p-1.5 border rounded font-semibold">
+      <option value="">All Actions</option>
+      {% for a in distinct_actions %}
+      <option value="{{ a }}" {% if action_filter == a %}selected{% endif %}>{{ a|replace('_',' ')|capitalize }}</option>
+      {% endfor %}
+    </select>
+    <button class="bg-slate-800 text-white text-[10px] font-bold px-2 py-1.5 rounded uppercase">Filter</button>
+  </form>
+</div>
+
+<div class="bg-white rounded-xl shadow border border-slate-200 overflow-hidden">
+  <table class="w-full text-left text-xs text-slate-600">
+    <thead class="bg-slate-900 text-white uppercase text-[10px] tracking-wider">
+      <tr>
+        <th class="p-3">Timestamp</th>
+        <th class="p-3">User</th>
+        <th class="p-3">Role</th>
+        <th class="p-3">Action</th>
+        <th class="p-3">Entity</th>
+        <th class="p-3">Description</th>
+        <th class="p-3">IP</th>
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-slate-100">
+      {% for log in logs %}
+      <tr class="hover:bg-slate-50">
+        <td class="p-3 text-slate-400 whitespace-nowrap">{{ log.created_at }}</td>
+        <td class="p-3 font-semibold text-slate-800">{{ log.username or '—' }}</td>
+        <td class="p-3">
+          {% if log.role == 'admin' %}<span class="text-[10px] font-bold text-amber-700">👑 Admin</span>
+          {% elif log.role == 'editor' %}<span class="text-[10px] font-bold text-blue-700">✏️ Normal User</span>
+          {% elif log.role == 'viewer' %}<span class="text-[10px] font-bold text-slate-500">👁️ Viewer</span>
+          {% else %}<span class="text-[10px] text-slate-400">—</span>{% endif %}
+        </td>
+        <td class="p-3">
+          <span class="px-2 py-0.5 rounded-full border text-[10px] font-bold
+            {% if log.action in ['delete','reject','disable'] %}border-red-300 bg-red-50 text-red-700
+            {% elif log.action in ['create','approve','enable','login'] %}border-emerald-300 bg-emerald-50 text-emerald-700
+            {% elif log.action in ['update','status_change','reset_password','request_approval'] %}border-amber-300 bg-amber-50 text-amber-700
+            {% else %}border-slate-300 bg-slate-100 text-slate-600{% endif %}">
+            {{ log.action|replace('_',' ')|capitalize }}
+          </span>
+        </td>
+        <td class="p-3 font-mono">{{ log.entity_type or '' }}{% if log.entity_id %} · {{ log.entity_id }}{% endif %}</td>
+        <td class="p-3">{{ log.description or '' }}</td>
+        <td class="p-3 text-slate-400">{{ log.ip_address or '' }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="7" class="p-8 text-center text-slate-400 font-medium">No activity recorded yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+<p class="text-[11px] text-slate-400 mt-3">Showing the most recent {{ limit }} entries.</p>
+{% endblock %}

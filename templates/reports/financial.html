@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}Financial Report · ArchSpace{% endblock %}
+{% block content %}
+
+<div class="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-4">
+  <div>
+    <h2 class="text-lg font-bold text-slate-800">📊 Financial / GST Report</h2>
+    <p class="text-xs text-slate-500 mt-0.5">Every payment received, with its GST and quotation-discount context. Admin-only.</p>
+  </div>
+  <form method="get" class="flex flex-wrap gap-2 items-center text-xs">
+    <input type="date" name="date_from" value="{{ date_from }}" class="p-2 border rounded">
+    <span class="text-slate-400">to</span>
+    <input type="date" name="date_to" value="{{ date_to }}" class="p-2 border rounded">
+    <button class="bg-slate-800 hover:bg-slate-900 text-white font-bold px-3 py-2 rounded uppercase">Filter</button>
+    {% if date_from or date_to %}<a href="{{ url_for('reports.financial_report') }}" class="text-slate-400 hover:text-red-500 font-bold px-1">✕ Clear</a>{% endif %}
+    <a href="{{ url_for('reports.financial_report_export', date_from=date_from, date_to=date_to) }}" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-3 py-2 rounded uppercase shadow">⬇️ Export Excel</a>
+  </form>
+</div>
+
+<div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+  <div class="bg-white rounded-xl shadow border border-slate-200 p-4">
+    <p class="text-[10px] font-bold text-slate-400 uppercase">Total Amount Received</p>
+    <p class="text-xl font-extrabold text-slate-800 mt-1 fin-figure">₹{{ "%.2f"|format(summary.total_received) }}</p>
+  </div>
+  <div class="bg-white rounded-xl shadow border border-slate-200 p-4">
+    <p class="text-[10px] font-bold text-slate-400 uppercase">Total GST Collected</p>
+    <p class="text-xl font-extrabold text-amber-700 mt-1 fin-figure">₹{{ "%.2f"|format(summary.total_gst) }}</p>
+  </div>
+  <div class="bg-white rounded-xl shadow border border-slate-200 p-4">
+    <p class="text-[10px] font-bold text-slate-400 uppercase">Net Amount (excl. GST)</p>
+    <p class="text-xl font-extrabold text-emerald-700 mt-1 fin-figure">₹{{ "%.2f"|format(summary.total_net) }}</p>
+  </div>
+  <div class="bg-white rounded-xl shadow border border-slate-200 p-4">
+    <p class="text-[10px] font-bold text-slate-400 uppercase">Discount Given <span class="normal-case font-normal text-slate-300">({{ summary.quote_count }} quotations)</span></p>
+    <p class="text-xl font-extrabold text-red-600 mt-1 fin-figure">₹{{ "%.2f"|format(summary.total_discount) }}</p>
+  </div>
+</div>
+
+<div class="bg-white rounded-xl shadow border border-slate-200 overflow-hidden">
+  <div class="overflow-x-auto">
+  <table class="w-full text-left text-xs text-slate-600">
+    <thead class="bg-slate-900 text-white uppercase text-[10px] tracking-wider">
+      <tr>
+        <th class="p-3">Payment Date</th>
+        <th class="p-3">Client</th>
+        <th class="p-3">Bill #</th>
+        <th class="p-3">Method</th>
+        <th class="p-3 text-right">Amount Received</th>
+        <th class="p-3 text-right">GST %</th>
+        <th class="p-3 text-right">GST Amount</th>
+        <th class="p-3 text-right">Net (excl. GST)</th>
+        <th class="p-3 text-right">Quotation Discount</th>
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-slate-100">
+      {% for r in rows %}
+      <tr class="hover:bg-slate-50">
+        <td class="p-3 whitespace-nowrap">{{ r.payment_date }}</td>
+        <td class="p-3">
+          <a href="{{ url_for('users.detail_user', uid=r.user_id) }}" class="font-semibold text-slate-800 hover:text-blue-600">{{ r.client_name }}</a>
+          <br><span class="text-slate-400">{{ r.mobile }}</span>
+        </td>
+        <td class="p-3"><a href="{{ url_for('bills.detail_bill', bid=r.bill_id) }}" class="font-mono text-blue-600 hover:underline">{{ r.bill_id }}</a>{% if r.is_final %} <span class="text-[9px] text-indigo-600 font-bold">FINAL</span>{% endif %}</td>
+        <td class="p-3">{{ r.method or '-' }}</td>
+        <td class="p-3 text-right font-mono font-bold fin-figure">₹{{ "%.2f"|format(r.amount_received) }}</td>
+        <td class="p-3 text-right">{{ "%.1f"|format(r.gst_rate or 0) }}%</td>
+        <td class="p-3 text-right font-mono text-amber-700 fin-figure">₹{{ "%.2f"|format(r.payment_gst) }}</td>
+        <td class="p-3 text-right font-mono text-emerald-700 fin-figure">₹{{ "%.2f"|format(r.payment_net) }}</td>
+        <td class="p-3 text-right font-mono text-red-600 fin-figure">{% if r.quote_id %}₹{{ "%.2f"|format(r.discount_amount or 0) }}{% else %}-{% endif %}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="9" class="p-8 text-center text-slate-400 font-medium">No payments found in this date range.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+<p class="text-[11px] text-slate-400 mt-3">GST and net amounts are prorated per-payment based on each bill's overall GST ratio. Discounts are shown once per quotation, on any row from that quotation's bill(s).</p>
+{% endblock %}

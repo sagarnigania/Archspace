@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+{% block title %}Team · ArchSpace{% endblock %}
+{% block content %}
+
+<div class="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-4">
+  <div>
+    <h2 class="text-lg font-bold text-slate-800">👥 Team & Access</h2>
+    <p class="text-xs text-slate-500 mt-0.5">Create staff logins, assign roles, and manage access. Only administrators can see this page.</p>
+  </div>
+  <div class="flex gap-2 flex-wrap items-center">
+    <a href="{{ url_for('accounts.activity_log') }}" class="bg-slate-700 hover:bg-slate-800 text-white text-xs font-bold px-3 py-2 rounded shadow uppercase">🕓 Activity Log</a>
+    <button onclick="document.getElementById('add_modal').classList.remove('hidden')" class="bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold px-4 py-2 rounded shadow uppercase">➕ Add User</button>
+  </div>
+</div>
+
+<div class="grid grid-cols-1 md:grid-cols-3 gap-3 mb-5 text-xs">
+  <div class="bg-white rounded-xl shadow border border-slate-200 p-4">
+    <p class="font-bold text-slate-700 mb-1">👑 Admin</p>
+    <p class="text-slate-500">Full access to everything, incl. Settings, managing this Team page, the Activity Log, and approving/rejecting quotations submitted for sending.</p>
+  </div>
+  <div class="bg-white rounded-xl shadow border border-slate-200 p-4">
+    <p class="font-bold text-slate-700 mb-1">✏️ Normal User (Read/Write)</p>
+    <p class="text-slate-500">Can create/edit clients, quotations & bills, and fully manage projects. Can't export clients, delete quotations, or mark a quotation as sent without admin approval. No Settings access.</p>
+  </div>
+  <div class="bg-white rounded-xl shadow border border-slate-200 p-4">
+    <p class="font-bold text-slate-700 mb-1">👁️ Viewer (Read-Only)</p>
+    <p class="text-slate-500">Can view clients, quotations, projects and bills, and a limited dashboard. Can't create, edit, or delete anything, and has no Settings access.</p>
+  </div>
+</div>
+
+<div class="bg-white rounded-xl shadow border border-slate-200 overflow-hidden">
+  <table class="w-full text-left text-xs text-slate-600">
+    <thead class="bg-slate-900 text-white uppercase text-[10px] tracking-wider">
+      <tr>
+        <th class="p-3">Account ID</th>
+        <th class="p-3">Name</th>
+        <th class="p-3">Username</th>
+        <th class="p-3">Role</th>
+        <th class="p-3">Status</th>
+        <th class="p-3">Last Login</th>
+        <th class="p-3 text-center">Actions</th>
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-slate-100">
+      {% for a in accounts_list %}
+      <tr class="hover:bg-slate-50">
+        <td class="p-3 font-mono font-bold text-blue-700">{{ a.account_id }}</td>
+        <td class="p-3 font-semibold text-slate-800">{{ a.full_name }}{% if a.account_id == session.get('account_id') %} <span class="text-[9px] text-slate-400 font-normal">(you)</span>{% endif %}</td>
+        <td class="p-3">{{ a.username }}<br><span class="text-slate-400">{{ a.email or '' }}</span></td>
+        <td class="p-3">
+          <form action="{{ url_for('accounts.change_role', aid=a.account_id) }}" method="POST" class="inline">
+            <select name="role" onchange="this.form.submit()" class="p-1 border rounded text-[11px] font-bold bg-slate-50" {% if a.account_id == session.get('account_id') %}disabled{% endif %}>
+              {% for r in roles %}
+              <option value="{{ r }}" {% if a.role == r %}selected{% endif %}>{{ role_labels.get(r, r) }}</option>
+              {% endfor %}
+            </select>
+          </form>
+        </td>
+        <td class="p-3">
+          {% if a.status == 'active' %}
+          <span class="px-2 py-0.5 rounded-full border border-emerald-300 bg-emerald-50 text-emerald-700 text-[10px] font-bold">Active</span>
+          {% else %}
+          <span class="px-2 py-0.5 rounded-full border border-slate-300 bg-slate-100 text-slate-500 text-[10px] font-bold">Disabled</span>
+          {% endif %}
+        </td>
+        <td class="p-3 text-slate-400">{{ a.last_login_at or 'Never' }}</td>
+        <td class="p-3">
+          <div class="flex flex-wrap gap-1 justify-center items-center">
+            <button onclick="document.getElementById('reset_{{ a.account_id }}').classList.remove('hidden')" class="bg-amber-500 hover:bg-amber-600 text-white text-[10px] font-bold py-1 px-2 rounded">🔑 Reset PW</button>
+            {% if a.account_id != session.get('account_id') %}
+            <form action="{{ url_for('accounts.toggle_status', aid=a.account_id) }}" method="POST" class="inline" onsubmit="return confirm('{% if a.status == 'active' %}Disable{% else %}Enable{% endif %} this account?');">
+              <button class="{% if a.status == 'active' %}bg-slate-600 hover:bg-slate-700{% else %}bg-emerald-600 hover:bg-emerald-700{% endif %} text-white text-[10px] font-bold py-1 px-2 rounded">{% if a.status == 'active' %}Disable{% else %}Enable{% endif %}</button>
+            </form>
+            <form action="{{ url_for('accounts.delete_account', aid=a.account_id) }}" method="POST" class="inline" onsubmit="return confirm('Delete this account permanently?');">
+              <button class="text-red-500 text-[10px] font-bold px-1">✕</button>
+            </form>
+            {% endif %}
+          </div>
+        </td>
+      </tr>
+      <tr id="reset_{{ a.account_id }}" class="hidden bg-amber-50">
+        <td colspan="7" class="p-3">
+          <form action="{{ url_for('accounts.reset_password', aid=a.account_id) }}" method="POST" class="flex flex-wrap items-center gap-2">
+            <span class="text-[11px] font-bold text-amber-800">Reset password for {{ a.username }}:</span>
+            <input type="password" name="new_password" required minlength="6" placeholder="New password (min 6 chars)" class="p-1.5 border rounded text-xs w-56">
+            <button class="bg-amber-600 hover:bg-amber-700 text-white text-[10px] font-bold py-1.5 px-3 rounded uppercase">Save</button>
+            <button type="button" onclick="document.getElementById('reset_{{ a.account_id }}').classList.add('hidden')" class="text-[10px] text-slate-500 font-bold">Cancel</button>
+          </form>
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="7" class="p-8 text-center text-slate-400 font-medium">No staff accounts yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div id="add_modal" class="hidden fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+  <div class="bg-white rounded-xl shadow-2xl w-full max-w-md max-h-[90vh] overflow-y-auto">
+    <div class="flex justify-between items-center p-5 border-b bg-slate-50">
+      <h3 class="font-bold text-slate-800">➕ Add Team Member</h3>
+      <button onclick="document.getElementById('add_modal').classList.add('hidden')" class="text-slate-400 hover:text-slate-700 font-bold">✕</button>
+    </div>
+    <form action="{{ url_for('accounts.create_account') }}" method="POST" class="p-6 space-y-4 text-xs">
+      <div><label class="font-bold text-slate-600">Full Name *</label><input type="text" name="full_name" required class="w-full p-2 border rounded mt-1 bg-slate-50 text-sm"></div>
+      <div><label class="font-bold text-slate-600">Username *</label><input type="text" name="username" required class="w-full p-2 border rounded mt-1 bg-slate-50 text-sm"></div>
+      <div><label class="font-bold text-slate-600">Email</label><input type="email" name="email" class="w-full p-2 border rounded mt-1 bg-slate-50"></div>
+      <div><label class="font-bold text-slate-600">Password *</label><input type="password" name="password" required minlength="6" placeholder="Min 6 characters" class="w-full p-2 border rounded mt-1 bg-slate-50"></div>
+      <div>
+        <label class="font-bold text-slate-600">Role *</label>
+        <select name="role" required class="w-full p-2 border rounded mt-1 bg-slate-50">
+          {% for r in roles %}
+          <option value="{{ r }}" {% if r == 'editor' %}selected{% endif %}>{{ role_labels.get(r, r) }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 px-4 rounded text-xs uppercase tracking-wide shadow-md mt-2">💾 Create Account</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

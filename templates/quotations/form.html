@@ -1,0 +1,188 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit' if edit_mode else 'New' }} Quotation · ArchSpace{% endblock %}
+{% block content %}
+
+<h2 class="text-lg font-bold text-slate-800 mb-4">{% if edit_mode %}✏️ Edit Quotation {{ prefill.quote_id }}{% else %}📄 Build New Quotation{% endif %}</h2>
+{% if edit_mode %}
+<div class="bg-amber-50 border border-amber-200 rounded-xl p-3 mb-4 text-xs text-amber-800">
+  You can only edit a quotation while it's still in <strong>Draft</strong>. Once it's sent, accepted, or converted into a project, editing is locked.
+</div>
+{% endif %}
+
+<form action="{{ form_action }}" method="POST" class="bg-white rounded-xl shadow border border-slate-200 p-8 space-y-8">
+  <div class="bg-blue-50 border border-blue-200 p-4 rounded-xl flex flex-col md:flex-row md:items-start justify-between gap-4">
+    <div class="w-full md:w-2/3 relative">
+      <label class="block text-xs font-bold text-blue-800 uppercase tracking-wide">Link to Existing Client (optional)</label>
+      <input type="text" id="client_search_input" placeholder="Search by name, mobile or client ID..." autocomplete="off" value="{{ prefill.client_search_label or '' }}" class="mt-1 block w-full p-2.5 bg-white border border-blue-300 rounded-lg shadow-sm text-sm">
+      <input type="hidden" id="client_search_hidden" name="crm_user_id" value="{{ prefill.crm_user_id or '' }}">
+      <div id="client_search_dropdown" class="hidden absolute z-20 bg-white border border-slate-200 rounded-lg shadow-lg mt-1 w-full max-h-64 overflow-y-auto"></div>
+    </div>
+    <p class="text-xs text-slate-500 md:w-1/3 italic">Linking a client lets you later convert this quotation into a tracked project under their profile. Leave blank for a one-off quotation.</p>
+  </div>
+
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+    <div class="space-y-4">
+      <h3 class="text-md font-bold text-slate-700 uppercase border-b pb-1">1. Client / Billing Details</h3>
+      <div><label class="block text-xs font-bold text-slate-500 uppercase">Client Name *</label><input type="text" id="bill_name" name="client_name" value="{{ prefill.client_name or '' }}" required class="mt-1 w-full p-2 border rounded text-sm shadow-sm"></div>
+      <div><label class="block text-xs font-bold text-slate-500 uppercase">Address</label><input type="text" id="bill_address" name="client_address" value="{{ prefill.client_address or '' }}" class="mt-1 w-full p-2 border rounded text-sm shadow-sm"></div>
+      <div class="grid grid-cols-2 gap-2">
+        <div><label class="block text-xs font-bold text-slate-500 uppercase">Phone</label><input type="text" id="bill_phone" name="client_phone" value="{{ prefill.client_phone or '' }}" class="w-full p-2 border rounded text-sm"></div>
+        <div><label class="block text-xs font-bold text-slate-500 uppercase">Email</label><input type="email" id="bill_email" name="client_email" value="{{ prefill.client_email or '' }}" class="w-full p-2 border rounded text-sm"></div>
+      </div>
+      <div><label class="block text-xs font-bold text-slate-500 uppercase">Site</label><input type="text" id="bill_site" name="client_site" value="{{ prefill.client_site or '' }}" class="mt-1 w-full p-2 border rounded text-sm"></div>
+    </div>
+    <div class="space-y-4">
+      <h3 class="text-md font-bold text-slate-700 uppercase border-b pb-1">2. Quotation Metadata</h3>
+      {% if edit_mode %}
+      <p class="text-[11px] text-slate-400 -mt-1">Quotation ID: <span class="font-mono font-bold text-slate-600">{{ prefill.quote_id }}</span> (unchanged)</p>
+      {% else %}
+      <p class="text-[11px] text-slate-400 -mt-1">Quotation ID is generated automatically from the date &amp; time you save this (e.g. QT180726143205).</p>
+      {% endif %}
+      <div class="grid grid-cols-2 gap-2">
+        <div><label class="block text-[10px] font-bold text-slate-400 uppercase">Date Issued</label><input type="date" name="quote_date" value="{{ prefill.quote_date or today_date }}" class="w-full p-2 border rounded text-sm"></div>
+        <div><label class="block text-[10px] font-bold text-slate-400 uppercase">Valid Until</label><input type="date" name="valid_until" value="{{ prefill.valid_until or valid_date }}" class="w-full p-2 border rounded text-sm"></div>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <div><label class="block text-[10px] font-bold text-slate-400 uppercase">GST Rate (%)</label><input type="number" step="0.01" id="gst_rate_input" name="gst_rate" value="{{ prefill.gst_rate if prefill.gst_rate is not none else config.gst_rate }}" onchange="recalcTotals()" class="w-full p-2 border rounded text-sm"></div>
+        <div class="flex items-end pb-1.5">
+          <label class="flex items-center gap-2 text-xs font-bold text-slate-600 cursor-pointer">
+            <input type="checkbox" id="gst_inclusive_input" name="gst_inclusive" {% if prefill.gst_inclusive %}checked{% endif %} onchange="recalcTotals()" class="w-4 h-4">
+            GST included in total
+          </label>
+        </div>
+      </div>
+      <div class="grid grid-cols-3 gap-2 border-t pt-3">
+        <div>
+          <label class="block text-[10px] font-bold text-slate-400 uppercase">Discount</label>
+          <select id="discount_type_input" name="discount_type" onchange="recalcTotals()" class="w-full p-2 border rounded text-sm">
+            <option value="none" {% if (prefill.discount_type or 'none')=='none' %}selected{% endif %}>No discount</option>
+            <option value="percent" {% if prefill.discount_type=='percent' %}selected{% endif %}>Percent (%)</option>
+            <option value="amount" {% if prefill.discount_type=='amount' %}selected{% endif %}>Flat amount (₹)</option>
+          </select>
+        </div>
+        <div class="col-span-2">
+          <label class="block text-[10px] font-bold text-slate-400 uppercase">Discount Value</label>
+          <input type="number" step="0.01" id="discount_value_input" name="discount_value" value="{{ prefill.discount_value or 0 }}" onchange="recalcTotals()" class="w-full p-2 border rounded text-sm">
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div>
+    <div class="flex justify-between items-center border-b pb-2 mb-4"><h2 class="text-lg font-semibold text-slate-800">3. Project Requirements</h2><button type="button" onclick="addSpecRow()" class="bg-blue-600 text-white font-medium text-xs py-1.5 px-3 rounded shadow hover:bg-blue-700">➕ Add Row</button></div>
+    <div id="spec-wrapper" class="space-y-2">
+      {% for spec in specs_list %}
+      <div class="flex gap-4 items-center spec-row">
+        <div class="w-1/2"><input type="text" name="spec_label[]" value="{{ spec[0] }}" placeholder="Label" class="w-full p-2 border rounded font-semibold bg-slate-50 text-sm"></div>
+        <div class="w-1/2"><input type="text" name="spec_value[]" value="{{ spec[1] }}" placeholder="Value" class="w-full p-2 border rounded text-sm"></div>
+        <button type="button" onclick="this.closest('.spec-row').remove()" class="text-red-500 font-bold px-2">✕</button>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div>
+    <div class="flex justify-between items-center border-b pb-2 mb-4"><h2 class="text-lg font-semibold text-slate-800">4. Pricing Items</h2><button type="button" onclick="addItemRow()" class="bg-emerald-600 text-white font-medium text-xs py-1.5 px-3 rounded shadow hover:bg-emerald-700">➕ Add Item</button></div>
+    <div id="item-wrapper" class="space-y-3">
+      {% for item in pricing_list %}
+      <div class="flex items-center gap-3 bg-slate-50 p-3 rounded-lg border border-slate-200 dynamic-row">
+        <input type="text" name="item_desc[]" value="{{ item[0] }}" placeholder="Description" class="flex-1 p-2 border rounded text-sm">
+        <input type="number" step="0.01" name="item_amount[]" value="{{ item[1] }}" placeholder="Amount" onchange="recalcTotals()" class="w-32 p-2 border rounded text-sm item-amount">
+        <button type="button" onclick="this.closest('.dynamic-row').remove(); recalcTotals();" class="text-red-500 font-bold px-2">✕</button>
+      </div>
+      {% endfor %}
+    </div>
+    <div class="mt-4 flex justify-end">
+      <div class="w-64 space-y-1 text-sm">
+        <div class="flex justify-between"><span class="text-slate-500">Items Total</span><span id="raw_display" class="font-mono font-bold">0.00</span></div>
+        <div id="discount_row" class="flex justify-between text-red-500 hidden"><span>Discount</span><span id="discount_display" class="font-mono font-bold">- 0.00</span></div>
+        <div class="flex justify-between"><span class="text-slate-500">Subtotal</span><span id="subtotal_display" class="font-mono font-bold">0.00</span></div>
+        <div class="flex justify-between"><span class="text-slate-500">GST</span><span id="gst_display" class="font-mono font-bold">0.00</span></div>
+        <div class="flex justify-between text-base border-t pt-1"><span class="font-bold">Total</span><span id="total_display" class="font-mono font-extrabold text-emerald-700">0.00</span></div>
+      </div>
+    </div>
+  </div>
+
+  <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-4 rounded-lg text-sm uppercase tracking-wide shadow-md">{% if edit_mode %}💾 Save Changes{% else %}🚀 Generate Quotation PDF{% endif %}</button>
+</form>
+
+<script>
+initClientPicker({
+  inputId: "client_search_input", hiddenId: "client_search_hidden", dropdownId: "client_search_dropdown",
+  recent: {{ recent_users_json|tojson }},
+  onSelect: function(u) {
+    fetch(`/users/api/${u.user_id}`).then(r => r.json()).then(full => {
+      if (full.error) return;
+      document.getElementById('bill_name').value = `${full.first_name || ''} ${full.last_name || ''}`.trim();
+      document.getElementById('bill_address').value = full.address || '';
+      document.getElementById('bill_phone').value = full.mobile || '';
+      document.getElementById('bill_email').value = full.email || '';
+      document.getElementById('bill_site').value = full.site_location || '';
+    }).catch(() => {});
+  }
+});
+
+function addSpecRow() {
+  const wrapper = document.getElementById('spec-wrapper');
+  const row = document.createElement('div');
+  row.className = 'flex gap-4 items-center spec-row';
+  row.innerHTML = `
+    <div class="w-1/2"><input type="text" name="spec_label[]" placeholder="Label" class="w-full p-2 border rounded font-semibold bg-slate-50 text-sm"></div>
+    <div class="w-1/2"><input type="text" name="spec_value[]" placeholder="Value" class="w-full p-2 border rounded text-sm"></div>
+    <button type="button" onclick="this.closest('.spec-row').remove()" class="text-red-500 font-bold px-2">✕</button>`;
+  wrapper.appendChild(row);
+}
+
+function addItemRow() {
+  const wrapper = document.getElementById('item-wrapper');
+  const row = document.createElement('div');
+  row.className = 'flex items-center gap-3 bg-slate-50 p-3 rounded-lg border border-slate-200 dynamic-row';
+  row.innerHTML = `
+    <input type="text" name="item_desc[]" placeholder="Description" class="flex-1 p-2 border rounded text-sm">
+    <input type="number" step="0.01" name="item_amount[]" placeholder="Amount" onchange="recalcTotals()" class="w-32 p-2 border rounded text-sm item-amount">
+    <button type="button" onclick="this.closest('.dynamic-row').remove(); recalcTotals();" class="text-red-500 font-bold px-2">✕</button>`;
+  wrapper.appendChild(row);
+}
+
+function recalcTotals() {
+  const amounts = document.querySelectorAll('.item-amount');
+  let rawSum = 0;
+  amounts.forEach(el => { rawSum += parseFloat(el.value || 0); });
+
+  const discountType = document.getElementById('discount_type_input').value;
+  const discountValue = parseFloat(document.getElementById('discount_value_input').value || 0);
+  let discountAmount = 0;
+  if (discountType === 'percent') discountAmount = rawSum * (discountValue / 100);
+  else if (discountType === 'amount') discountAmount = Math.min(discountValue, rawSum);
+  const discountedSum = rawSum - discountAmount;
+
+  const gstRate = parseFloat(document.getElementById('gst_rate_input').value || 0);
+  const gstInclusive = document.getElementById('gst_inclusive_input').checked;
+
+  let subtotal, gst, total;
+  if (gstInclusive && gstRate > 0) {
+    total = discountedSum;
+    subtotal = total / (1 + gstRate / 100);
+    gst = total - subtotal;
+  } else {
+    subtotal = discountedSum;
+    gst = subtotal * gstRate / 100;
+    total = subtotal + gst;
+  }
+
+  document.getElementById('raw_display').textContent = rawSum.toFixed(2);
+  const discountRow = document.getElementById('discount_row');
+  if (discountAmount > 0) {
+    discountRow.classList.remove('hidden');
+    document.getElementById('discount_display').textContent = '- ' + discountAmount.toFixed(2);
+  } else {
+    discountRow.classList.add('hidden');
+  }
+  document.getElementById('subtotal_display').textContent = subtotal.toFixed(2);
+  document.getElementById('gst_display').textContent = gst.toFixed(2);
+  document.getElementById('total_display').textContent = total.toFixed(2);
+}
+document.addEventListener('DOMContentLoaded', recalcTotals);
+document.getElementById('item-wrapper').addEventListener('input', recalcTotals);
+</script>
+{% endblock %}

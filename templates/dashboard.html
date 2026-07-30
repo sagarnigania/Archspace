@@ -1,0 +1,415 @@
+{% extends "base.html" %}
+{% block title %}Dashboard · ArchSpace{% endblock %}
+{% block content %}
+
+{% if not is_admin %}
+<!-- Limited dashboard for Normal Users (editor) and Viewers: only the
+     sections the RBAC spec allows them to see. -->
+<div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+  <div class="bg-white rounded-xl shadow border border-slate-200 p-4">
+    <p class="text-[10px] font-bold text-slate-400 uppercase">Total Clients</p>
+    <p class="text-2xl font-extrabold text-slate-800 mt-1">{{ total_clients }}</p>
+    <a href="{{ url_for('users.list_users') }}" class="text-[11px] text-blue-600 font-semibold">View clients →</a>
+  </div>
+  <div class="bg-white rounded-xl shadow border border-slate-200 p-4">
+    <p class="text-[10px] font-bold text-slate-400 uppercase">Active Projects</p>
+    <p class="text-2xl font-extrabold text-indigo-700 mt-1">{{ active_projects }} <span class="text-sm text-slate-400 font-medium">/ {{ total_projects }}</span></p>
+    <a href="{{ url_for('projects.list_projects') }}" class="text-[11px] text-blue-600 font-semibold">View projects →</a>
+  </div>
+  <div class="bg-white rounded-xl shadow border border-slate-200 p-4 col-span-2 md:col-span-2">
+    <p class="text-[10px] font-bold text-slate-400 uppercase">Quotation Conversion Rate</p>
+    <p class="text-2xl font-extrabold text-blue-700 mt-1">{{ "%.1f"|format(conversion_rate) }}%</p>
+    <p class="text-[11px] text-slate-400">{{ accepted_quotes }} accepted of {{ total_quotes }} total quotations</p>
+  </div>
+</div>
+
+{% if upcoming_reminders %}
+<div class="bg-white rounded-xl shadow border border-slate-200 p-5 mb-6">
+  <h3 class="text-sm font-bold text-slate-700 uppercase mb-3">🔔 Upcoming Payment Reminders</h3>
+  <div class="overflow-x-auto">
+  <table class="w-full text-left text-xs">
+    <thead class="text-slate-400 uppercase text-[10px]"><tr><th class="p-2">Client</th><th class="p-2">Bill #</th><th class="p-2 text-right">Amount</th><th class="p-2">Due Date</th><th class="p-2">Note</th><th class="p-2"></th></tr></thead>
+    <tbody class="divide-y divide-slate-100">
+    {% for r in upcoming_reminders %}
+      <tr class="{% if r.is_overdue %}bg-red-50{% endif %}">
+        <td class="p-2"><a href="{{ url_for('users.detail_user', uid=r.user_id) }}" class="font-semibold text-slate-700 hover:text-blue-600">{{ r.first_name }} {{ r.last_name }}</a></td>
+        <td class="p-2"><a href="{{ url_for('bills.detail_bill', bid=r.bill_id) }}" class="font-mono text-blue-600 hover:underline">{{ r.bill_id }}</a></td>
+        <td class="p-2 text-right font-mono font-bold fin-figure">₹{{ "%.2f"|format(r.amount) }}</td>
+        <td class="p-2 {% if r.is_overdue %}text-red-600 font-bold{% endif %}">{{ r.due_date }}{% if r.is_overdue %} (overdue){% endif %}</td>
+        <td class="p-2 text-slate-400">{{ r.note or '-' }}</td>
+        <td class="p-2 text-right"><a href="{{ url_for('bills.detail_bill', bid=r.bill_id) }}" class="text-blue-600 font-bold">Manage →</a></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+{% endif %}
+
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+  <div class="bg-white rounded-xl shadow border border-slate-200 p-4">
+    <h3 class="text-xs font-bold text-slate-500 uppercase mb-3">Recent Quotations</h3>
+    <div class="space-y-2">
+      {% for q in recent_quotes %}
+      <a href="{{ url_for('quotations.detail_quotation', qid=q.quote_id) }}" class="flex justify-between items-center text-xs border-b border-slate-100 pb-2 hover:bg-slate-50 -mx-1 px-1 rounded">
+        <div><span class="font-mono font-bold">{{ q.quote_id }}</span><br><span class="text-slate-500">{{ q.client_name }}</span></div>
+        <span class="px-2 py-0.5 rounded-full border text-[10px] font-bold {{ q.badge.classes }}">{{ q.badge.label }}</span>
+      </a>
+      {% else %}<p class="text-xs text-slate-400">No quotations yet.</p>{% endfor %}
+    </div>
+  </div>
+  <div class="bg-white rounded-xl shadow border border-slate-200 p-4">
+    <h3 class="text-xs font-bold text-slate-500 uppercase mb-3">Recent Projects</h3>
+    <div class="space-y-2">
+      {% for p in recent_projects %}
+      <a href="{{ url_for('projects.detail_project', pid=p.project_id) }}" class="flex justify-between items-center text-xs border-b border-slate-100 pb-2 hover:bg-slate-50 -mx-1 px-1 rounded">
+        <div><span class="font-mono font-bold">{{ p.project_id }}</span><br><span class="text-slate-500">{{ p.first_name }} {{ p.last_name }}</span></div>
+        <span class="px-2 py-0.5 rounded-full border text-[10px] font-bold {{ p.badge.classes }}">{{ p.badge.label }}</span>
+      </a>
+      {% else %}<p class="text-xs text-slate-400">No projects yet.</p>{% endfor %}
+    </div>
+  </div>
+  <div class="bg-white rounded-xl shadow border border-slate-200 p-4">
+    <h3 class="text-xs font-bold text-slate-500 uppercase mb-3">Recent Bills</h3>
+    <div class="space-y-2">
+      {% for b in recent_bills %}
+      <a href="{{ url_for('bills.detail_bill', bid=b.bill_id) }}" class="flex justify-between items-center text-xs border-b border-slate-100 pb-2 hover:bg-slate-50 -mx-1 px-1 rounded">
+        <div><span class="font-mono font-bold">{{ b.bill_id }}</span><br><span class="text-slate-500">{{ b.first_name }} {{ b.last_name }}</span></div>
+        <span class="px-2 py-0.5 rounded-full border text-[10px] font-bold {{ b.badge.classes }}">{{ b.badge.label }}</span>
+      </a>
+      {% else %}<p class="text-xs text-slate-400">No bills yet.</p>{% endfor %}
+    </div>
+  </div>
+</div>
+
+{% else %}
+<!-- Full dashboard: Admins only. -->
+<div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+  <div class="bg-white rounded-xl shadow border border-slate-200 p-4">
+    <p class="text-[10px] font-bold text-slate-400 uppercase">Total Clients</p>
+    <p class="text-2xl font-extrabold text-slate-800 mt-1">{{ total_clients }}</p>
+    <a href="{{ url_for('users.list_users') }}" class="text-[11px] text-blue-600 font-semibold">View clients →</a>
+  </div>
+  <div class="bg-white rounded-xl shadow border border-slate-200 p-4">
+    <p class="text-[10px] font-bold text-slate-400 uppercase">Active Projects</p>
+    <p class="text-2xl font-extrabold text-indigo-700 mt-1">{{ active_projects }} <span class="text-sm text-slate-400 font-medium">/ {{ total_projects }}</span></p>
+    <a href="{{ url_for('projects.list_projects') }}" class="text-[11px] text-blue-600 font-semibold">View projects →</a>
+  </div>
+  <div class="bg-white rounded-xl shadow border border-slate-200 p-4">
+    <p class="text-[10px] font-bold text-slate-400 uppercase">Revenue Collected (All-Time)</p>
+    <p class="text-2xl font-extrabold text-emerald-700 mt-1 fin-figure">₹{{ "%.0f"|format(total_revenue) }}</p>
+    <p class="text-[11px] text-slate-400">All payments ever received</p>
+  </div>
+  <div class="bg-white rounded-xl shadow border border-slate-200 p-4">
+    <p class="text-[10px] font-bold text-slate-400 uppercase">Outstanding Dues</p>
+    <p class="text-2xl font-extrabold text-red-600 mt-1 fin-figure">₹{{ "%.0f"|format(total_outstanding) }}</p>
+    <a href="{{ url_for('bills.list_bills', status='overdue') }}" class="text-[11px] text-blue-600 font-semibold">View overdue →</a>
+  </div>
+</div>
+
+<div class="bg-white rounded-xl shadow border border-slate-200 p-5 mb-6">
+  <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-4">
+    <h3 class="text-sm font-bold text-slate-700 uppercase">📅 Period Performance — {{ period_label }}</h3>
+    <form method="get" id="filterForm" class="flex flex-wrap gap-2 items-center text-xs">
+      <select name="range" onchange="this.form.submit()" class="p-1.5 border rounded font-semibold">
+        <option value="7d" {% if quick=='7d' %}selected{% endif %}>Last 7 Days</option>
+        <option value="30d" {% if quick=='30d' %}selected{% endif %}>Last 30 Days</option>
+        <option value="90d" {% if quick=='90d' %}selected{% endif %}>Last 90 Days</option>
+        <option value="ytd" {% if quick=='ytd' %}selected{% endif %}>Year to Date</option>
+        <option value="12m" {% if quick=='12m' %}selected{% endif %}>Last 12 Months</option>
+        <option value="all" {% if quick=='all' %}selected{% endif %}>All Time</option>
+        <option value="custom" {% if not quick %}selected{% endif %}>Custom Range</option>
+      </select>
+      <input type="date" name="date_from" value="{{ date_from }}" onchange="document.querySelector('[name=range]').value='custom'; this.form.submit()" class="p-1.5 border rounded">
+      <span class="text-slate-400">→</span>
+      <input type="date" name="date_to" value="{{ date_to }}" onchange="document.querySelector('[name=range]').value='custom'; this.form.submit()" class="p-1.5 border rounded">
+    </form>
+  </div>
+  <div class="grid grid-cols-2 md:grid-cols-5 gap-4">
+    <div class="bg-slate-50 rounded-lg p-3 fin-figure"><p class="text-[10px] font-bold text-slate-400 uppercase">Revenue This Period</p><p class="text-lg font-extrabold text-emerald-700">₹{{ "%.0f"|format(period_revenue) }}</p></div>
+    <div class="bg-slate-50 rounded-lg p-3 fin-figure"><p class="text-[10px] font-bold text-slate-400 uppercase">Monthly Average</p><p class="text-lg font-extrabold text-blue-700">₹{{ "%.0f"|format(monthly_average) }}</p></div>
+    <div class="bg-slate-50 rounded-lg p-3"><p class="text-[10px] font-bold text-slate-400 uppercase">Quotations Created</p><p class="text-lg font-extrabold text-slate-800">{{ period_quotes }}</p></div>
+    <div class="bg-slate-50 rounded-lg p-3"><p class="text-[10px] font-bold text-slate-400 uppercase">Bills Raised</p><p class="text-lg font-extrabold text-slate-800">{{ period_bills }}</p></div>
+    <div class="bg-slate-50 rounded-lg p-3"><p class="text-[10px] font-bold text-slate-400 uppercase">New Clients</p><p class="text-lg font-extrabold text-slate-800">{{ period_new_clients }}</p></div>
+  </div>
+</div>
+
+{% if gst_summary %}
+{% set gst_qs_from = gst_date_from if gst_date_from != '2000-01-01' else '' %}
+{% set gst_qs_to = gst_date_to if gst_date_to != '9999-12-31' else '' %}
+<div class="bg-white rounded-xl shadow border border-slate-200 p-5 mb-6">
+  <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-4">
+    <h3 class="text-sm font-bold text-slate-700 uppercase">🧾 GST Collection — {{ period_label }} <span class="text-[10px] text-slate-400 font-normal normal-case">(admin only)</span></h3>
+    <a href="{{ url_for('reports.financial_report_export', date_from=gst_qs_from, date_to=gst_qs_to) }}" class="bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold px-3 py-1.5 rounded uppercase shadow">⬇️ Export Excel</a>
+  </div>
+  <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+    <div class="bg-slate-50 rounded-lg p-3 fin-figure"><p class="text-[10px] font-bold text-slate-400 uppercase">Amount Received</p><p class="text-lg font-extrabold text-slate-800">₹{{ "%.0f"|format(gst_summary.total_received) }}</p></div>
+    <div class="bg-amber-50 rounded-lg p-3 fin-figure"><p class="text-[10px] font-bold text-amber-600 uppercase">GST Collected</p><p class="text-lg font-extrabold text-amber-700">₹{{ "%.0f"|format(gst_summary.total_gst) }}</p></div>
+    <div class="bg-emerald-50 rounded-lg p-3 fin-figure"><p class="text-[10px] font-bold text-emerald-600 uppercase">Net After GST</p><p class="text-lg font-extrabold text-emerald-700">₹{{ "%.0f"|format(gst_summary.total_net) }}</p></div>
+    <div class="bg-red-50 rounded-lg p-3 fin-figure"><p class="text-[10px] font-bold text-red-500 uppercase">Discount Given</p><p class="text-lg font-extrabold text-red-600">₹{{ "%.0f"|format(gst_summary.total_discount) }}</p></div>
+  </div>
+  <p class="text-[10.5px] text-slate-400 mt-3">Uses the same date range selected above. <a href="{{ url_for('reports.financial_report', date_from=gst_qs_from, date_to=gst_qs_to) }}" class="text-blue-600 font-semibold hover:underline">View full payment-level report →</a></p>
+</div>
+{% endif %}
+
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-6">
+  <div class="lg:col-span-2 bg-white rounded-xl shadow border border-slate-200 p-5">
+    <h3 class="text-sm font-bold text-slate-700 uppercase mb-3">Monthly Revenue Trend</h3>
+    <canvas id="revenueChart" height="110" class="fin-figure"></canvas>
+  </div>
+  <div class="bg-white rounded-xl shadow border border-slate-200 p-5">
+    <h3 class="text-sm font-bold text-slate-700 uppercase mb-3">Project Status Breakdown</h3>
+    <canvas id="projectChart" height="180"></canvas>
+  </div>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6">
+  <div class="bg-white rounded-xl shadow border border-slate-200 p-5">
+    <h3 class="text-sm font-bold text-slate-700 uppercase mb-3">Yearly Revenue</h3>
+    <canvas id="yearlyChart" height="130" class="fin-figure"></canvas>
+  </div>
+  <div class="bg-white rounded-xl shadow border border-slate-200 p-5">
+    <h3 class="text-sm font-bold text-slate-700 uppercase mb-3">Payment Methods (This Period)</h3>
+    <canvas id="methodChart" height="130" class="fin-figure"></canvas>
+  </div>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6">
+  <div class="bg-white rounded-xl shadow border border-slate-200 p-5">
+    <h3 class="text-sm font-bold text-slate-700 uppercase mb-3">Quotation Funnel</h3>
+    <canvas id="quoteChart" height="130"></canvas>
+  </div>
+  <div class="bg-white rounded-xl shadow border border-slate-200 p-5">
+    <h3 class="text-sm font-bold text-slate-700 uppercase mb-3">Bill Status Breakdown</h3>
+    <canvas id="billStatusChart" height="130"></canvas>
+  </div>
+</div>
+
+{% if upcoming_reminders %}
+<div class="bg-white rounded-xl shadow border border-slate-200 p-5 mb-6">
+  <h3 class="text-sm font-bold text-slate-700 uppercase mb-3">🔔 Upcoming Payment Reminders</h3>
+  <div class="overflow-x-auto">
+  <table class="w-full text-left text-xs">
+    <thead class="text-slate-400 uppercase text-[10px]"><tr><th class="p-2">Client</th><th class="p-2">Bill #</th><th class="p-2 text-right">Amount</th><th class="p-2">Due Date</th><th class="p-2">Note</th><th class="p-2"></th></tr></thead>
+    <tbody class="divide-y divide-slate-100">
+    {% for r in upcoming_reminders %}
+      <tr class="{% if r.is_overdue %}bg-red-50{% endif %}">
+        <td class="p-2"><a href="{{ url_for('users.detail_user', uid=r.user_id) }}" class="font-semibold text-slate-700 hover:text-blue-600">{{ r.first_name }} {{ r.last_name }}</a></td>
+        <td class="p-2"><a href="{{ url_for('bills.detail_bill', bid=r.bill_id) }}" class="font-mono text-blue-600 hover:underline">{{ r.bill_id }}</a></td>
+        <td class="p-2 text-right font-mono font-bold fin-figure">₹{{ "%.2f"|format(r.amount) }}</td>
+        <td class="p-2 {% if r.is_overdue %}text-red-600 font-bold{% endif %}">{{ r.due_date }}{% if r.is_overdue %} (overdue){% endif %}</td>
+        <td class="p-2 text-slate-400">{{ r.note or '-' }}</td>
+        <td class="p-2 text-right"><a href="{{ url_for('bills.detail_bill', bid=r.bill_id) }}" class="text-blue-600 font-bold">Manage →</a></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+{% endif %}
+
+<div class="bg-white rounded-xl shadow border border-slate-200 p-5 mb-6">
+  <h3 class="text-sm font-bold text-slate-700 uppercase mb-3">💰 Project Collections — Amount to Collect vs Received</h3>
+  {% if project_collections %}
+  <div class="overflow-x-auto">
+  <table class="w-full text-left text-xs">
+    <thead class="text-slate-400 uppercase text-[10px]"><tr><th class="p-2">Project</th><th class="p-2">Client</th><th class="p-2 text-right">Quoted</th><th class="p-2 text-right">Billed</th><th class="p-2 text-right">Collected</th><th class="p-2 text-right">Pending</th></tr></thead>
+    <tbody class="divide-y divide-slate-100">
+    {% for p in project_collections %}
+      <tr>
+        <td class="p-2"><a href="{{ url_for('projects.detail_project', pid=p.project_id) }}" class="font-mono font-bold text-blue-600 hover:underline">{{ p.project_id }}</a><br><span class="text-slate-400">{{ p.title }}</span></td>
+        <td class="p-2">{{ p.first_name }} {{ p.last_name }}</td>
+        <td class="p-2 text-right font-mono fin-figure">₹{{ "%.0f"|format(p.budget) }}</td>
+        <td class="p-2 text-right font-mono fin-figure">₹{{ "%.0f"|format(p.billed) }}</td>
+        <td class="p-2 text-right font-mono text-emerald-700 font-bold fin-figure">₹{{ "%.0f"|format(p.collected) }}</td>
+        <td class="p-2 text-right font-mono font-bold fin-figure {% if p.pending > 0 %}text-red-600{% else %}text-emerald-600{% endif %}">₹{{ "%.0f"|format(p.pending) }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="text-xs text-slate-400">No active projects yet.</p>
+  {% endif %}
+</div>
+
+<div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+  <div class="bg-white rounded-xl shadow border border-slate-200 p-4">
+    <p class="text-[10px] font-bold text-slate-400 uppercase">Quotation Conversion Rate</p>
+    <p class="text-2xl font-extrabold text-blue-700 mt-1">{{ "%.1f"|format(conversion_rate) }}%</p>
+    <p class="text-[11px] text-slate-400">{{ accepted_quotes }} accepted of {{ total_quotes }} total quotations</p>
+  </div>
+  <div class="bg-white rounded-xl shadow border border-slate-200 p-4 md:col-span-2">
+    <p class="text-[10px] font-bold text-slate-400 uppercase mb-2">Top Clients by Revenue</p>
+    {% if top_clients %}
+    <div class="space-y-1.5">
+      {% for c in top_clients %}
+      <div class="flex justify-between items-center text-sm">
+        <a href="{{ url_for('users.detail_user', uid=c.user_id) }}" class="font-semibold text-slate-700 hover:text-blue-600">{{ c.first_name }} {{ c.last_name }}</a>
+        <span class="font-mono font-bold text-emerald-700 fin-figure">₹{{ "%.0f"|format(c.revenue) }}</span>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="text-xs text-slate-400">No payments recorded yet.</p>
+    {% endif %}
+  </div>
+</div>
+
+{% if overdue_bills %}
+<div class="bg-white rounded-xl shadow border border-red-200 p-5 mb-6">
+  <h3 class="text-sm font-bold text-red-700 uppercase mb-3">⚠️ Overdue Bills</h3>
+  <div class="overflow-x-auto">
+  <table class="w-full text-left text-xs">
+    <thead class="text-slate-400 uppercase text-[10px]"><tr><th class="p-2">Bill #</th><th class="p-2">Client</th><th class="p-2">Due Date</th><th class="p-2 text-right">Balance</th><th class="p-2"></th></tr></thead>
+    <tbody class="divide-y divide-slate-100">
+    {% for b in overdue_bills %}
+      <tr>
+        <td class="p-2 font-mono font-bold">{{ b.bill_id }}</td>
+        <td class="p-2">{{ b.first_name }} {{ b.last_name }}</td>
+        <td class="p-2 text-red-600 font-semibold">{{ b.due_date }}</td>
+        <td class="p-2 text-right font-mono font-bold fin-figure">₹{{ "%.2f"|format(b.balance) }}</td>
+        <td class="p-2 text-right"><a href="{{ url_for('bills.detail_bill', bid=b.bill_id) }}" class="text-blue-600 font-bold">View →</a></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+{% endif %}
+
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+  <div class="bg-white rounded-xl shadow border border-slate-200 p-4">
+    <h3 class="text-xs font-bold text-slate-500 uppercase mb-3">Recent Quotations</h3>
+    <div class="space-y-2">
+      {% for q in recent_quotes %}
+      <a href="{{ url_for('quotations.detail_quotation', qid=q.quote_id) }}" class="flex justify-between items-center text-xs border-b border-slate-100 pb-2 hover:bg-slate-50 -mx-1 px-1 rounded">
+        <div><span class="font-mono font-bold">{{ q.quote_id }}</span><br><span class="text-slate-500">{{ q.client_name }}</span></div>
+        <span class="px-2 py-0.5 rounded-full border text-[10px] font-bold {{ q.badge.classes }}">{{ q.badge.label }}</span>
+      </a>
+      {% else %}<p class="text-xs text-slate-400">No quotations yet.</p>{% endfor %}
+    </div>
+  </div>
+  <div class="bg-white rounded-xl shadow border border-slate-200 p-4">
+    <h3 class="text-xs font-bold text-slate-500 uppercase mb-3">Recent Projects</h3>
+    <div class="space-y-2">
+      {% for p in recent_projects %}
+      <a href="{{ url_for('projects.detail_project', pid=p.project_id) }}" class="flex justify-between items-center text-xs border-b border-slate-100 pb-2 hover:bg-slate-50 -mx-1 px-1 rounded">
+        <div><span class="font-mono font-bold">{{ p.project_id }}</span><br><span class="text-slate-500">{{ p.first_name }} {{ p.last_name }}</span></div>
+        <span class="px-2 py-0.5 rounded-full border text-[10px] font-bold {{ p.badge.classes }}">{{ p.badge.label }}</span>
+      </a>
+      {% else %}<p class="text-xs text-slate-400">No projects yet.</p>{% endfor %}
+    </div>
+  </div>
+  <div class="bg-white rounded-xl shadow border border-slate-200 p-4">
+    <h3 class="text-xs font-bold text-slate-500 uppercase mb-3">Recent Bills</h3>
+    <div class="space-y-2">
+      {% for b in recent_bills %}
+      <a href="{{ url_for('bills.detail_bill', bid=b.bill_id) }}" class="flex justify-between items-center text-xs border-b border-slate-100 pb-2 hover:bg-slate-50 -mx-1 px-1 rounded">
+        <div><span class="font-mono font-bold">{{ b.bill_id }}</span><br><span class="text-slate-500">{{ b.first_name }} {{ b.last_name }}</span></div>
+        <span class="px-2 py-0.5 rounded-full border text-[10px] font-bold {{ b.badge.classes }}">{{ b.badge.label }}</span>
+      </a>
+      {% else %}<p class="text-xs text-slate-400">No bills yet.</p>{% endfor %}
+    </div>
+  </div>
+</div>
+{% endif %}
+
+{% if is_admin %}
+<script>
+const isDark = document.documentElement.classList.contains('dark');
+const gridColor = isDark ? 'rgba(148,163,184,0.15)' : 'rgba(0,0,0,0.06)';
+const tickColor = isDark ? '#94a3b8' : '#64748b';
+Chart.defaults.color = tickColor;
+
+const revenueCtx = document.getElementById('revenueChart');
+new Chart(revenueCtx, {
+  type: 'line',
+  data: {
+    labels: {{ month_labels|tojson }},
+    datasets: [{
+      label: 'Revenue (INR)',
+      data: {{ month_values|tojson }},
+      borderColor: '#3548A8',
+      backgroundColor: 'rgba(53,72,168,0.10)',
+      fill: true,
+      tension: 0.35,
+      pointRadius: 4,
+    }]
+  },
+  options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, grid: { color: gridColor } }, x: { grid: { color: gridColor } } } }
+});
+
+const projectCtx = document.getElementById('projectChart');
+new Chart(projectCtx, {
+  type: 'doughnut',
+  data: {
+    labels: {{ project_chart_labels|tojson }},
+    datasets: [{
+      data: {{ project_chart_values|tojson }},
+      backgroundColor: ['#94A1C4', '#3548A8', '#B08D57', '#6C74A0', '#E1665A', '#1E7F5C', '#C7CCE3']
+    }]
+  },
+  options: { plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 10 } } } } }
+});
+
+const yearlyCtx = document.getElementById('yearlyChart');
+new Chart(yearlyCtx, {
+  type: 'bar',
+  data: {
+    labels: {{ year_labels|tojson }},
+    datasets: [{
+      label: 'Revenue (INR)',
+      data: {{ year_values|tojson }},
+      backgroundColor: '#1E7F5C',
+      borderRadius: 4,
+    }]
+  },
+  options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, grid: { color: gridColor } }, x: { grid: { color: gridColor } } } }
+});
+
+const methodCtx = document.getElementById('methodChart');
+new Chart(methodCtx, {
+  type: 'pie',
+  data: {
+    labels: {{ method_labels|tojson }},
+    datasets: [{
+      data: {{ method_values|tojson }},
+      backgroundColor: ['#3548A8', '#1E7F5C', '#B08D57', '#6C74A0', '#E1665A', '#C7CCE3']
+    }]
+  },
+  options: { plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 10 } } } } }
+});
+
+const quoteCtx = document.getElementById('quoteChart');
+new Chart(quoteCtx, {
+  type: 'bar',
+  data: {
+    labels: {{ quote_status_labels|tojson }},
+    datasets: [{
+      label: 'Quotations',
+      data: {{ quote_status_values|tojson }},
+      backgroundColor: '#3548A8',
+      borderRadius: 4,
+    }]
+  },
+  options: { indexAxis: 'y', plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true, grid: { color: gridColor } }, y: { grid: { color: gridColor } } } }
+});
+
+const billStatusCtx = document.getElementById('billStatusChart');
+new Chart(billStatusCtx, {
+  type: 'bar',
+  data: {
+    labels: {{ bill_status_labels|tojson }},
+    datasets: [{
+      label: 'Bills',
+      data: {{ bill_status_values|tojson }},
+      backgroundColor: '#B08D57',
+      borderRadius: 4,
+    }]
+  },
+  options: { indexAxis: 'y', plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true, grid: { color: gridColor } }, y: { grid: { color: gridColor } } } }
+});
+</script>
+{% endif %}
+{% endblock %}

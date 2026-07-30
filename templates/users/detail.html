@@ -1,0 +1,199 @@
+{% extends "base.html" %}
+{% block title %}{{ user.first_name }} {{ user.last_name }} · SCEAD Workspace{% endblock %}
+{% block content %}
+
+<div class="flex flex-col md:flex-row md:items-start justify-between gap-4 mb-4">
+  <div>
+    <a href="{{ url_for('users.list_users') }}" class="text-xs text-slate-500 hover:text-blue-600">← Back to Clients</a>
+    <h2 class="text-xl font-bold text-slate-800 mt-1">{{ user.first_name }} {{ user.last_name }} <span class="text-sm font-mono text-blue-600">[{{ user.user_id }}]</span></h2>
+    <p class="text-xs text-slate-500 mt-1">{{ user.mobile }} {% if user.email %}· {{ user.email }}{% endif %}{% if user.address %} · {{ user.address }}{% endif %}</p>
+    <p class="text-[11px] text-slate-400 mt-0.5">Client since {{ user.created_at[:10] }}</p>
+  </div>
+  <div class="flex gap-2 flex-wrap">
+    {% if can_write %}
+    <a href="{{ url_for('quotations.new_quotation') }}" class="bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold px-3 py-2 rounded shadow uppercase">📄 New Quotation</a>
+    <a href="{{ url_for('bills.new_bill', user_id=user.user_id) }}" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3 py-2 rounded shadow uppercase">🧾 New Bill</a>
+    <button onclick="document.getElementById('edit_modal').classList.remove('hidden')" class="bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold px-3 py-2 rounded shadow uppercase">✏️ Edit</button>
+    {% endif %}
+  </div>
+</div>
+
+<div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+  <a href="#quotations-section" class="bg-white rounded-xl shadow border border-slate-200 p-4 hover:shadow-md hover:border-blue-300 transition-all">
+    <p class="text-[10px] font-bold text-slate-400 uppercase">Quotations</p>
+    <p class="text-xl font-extrabold text-slate-800">{{ quotes|length }}</p>
+  </a>
+  <a href="#projects-section" class="bg-white rounded-xl shadow border border-slate-200 p-4 hover:shadow-md hover:border-indigo-300 transition-all">
+    <p class="text-[10px] font-bold text-slate-400 uppercase">Projects</p>
+    <p class="text-xl font-extrabold text-indigo-700">{{ projects|length }}</p>
+  </a>
+  <a href="#bills-section" class="bg-white rounded-xl shadow border border-slate-200 p-4 hover:shadow-md hover:border-emerald-300 transition-all">
+    <p class="text-[10px] font-bold text-slate-400 uppercase">Total Billed</p>
+    <p class="text-xl font-extrabold text-slate-800 fin-figure">₹{{ "%.2f"|format(total_billed) }}</p>
+  </a>
+  <a href="#bills-section" class="bg-white rounded-xl shadow border border-slate-200 p-4 hover:shadow-md hover:border-red-300 transition-all">
+    <p class="text-[10px] font-bold text-slate-400 uppercase">Outstanding</p>
+    <p class="text-xl font-extrabold fin-figure {% if outstanding > 0 %}text-red-600{% else %}text-emerald-600{% endif %}">₹{{ "%.2f"|format(outstanding) }}</p>
+  </a>
+</div>
+
+<div id="profile-section" class="bg-white rounded-xl shadow border border-slate-200 p-5 mb-6 scroll-mt-4">
+  <h3 class="text-sm font-bold text-slate-700 uppercase mb-3">📋 Site & Project Requirement Details <span class="text-[10px] font-normal text-slate-400 normal-case">(captured at client creation)</span></h3>
+  <div class="grid grid-cols-2 md:grid-cols-4 gap-4 text-xs">
+    <div><p class="text-slate-400 font-bold uppercase text-[10px]">Project Type</p><p class="text-slate-800 font-semibold mt-0.5">{{ user.project_type or '—' }}</p></div>
+    <div><p class="text-slate-400 font-bold uppercase text-[10px]">Site Location</p><p class="text-slate-800 font-semibold mt-0.5">{{ user.site_location or '—' }}</p></div>
+    <div><p class="text-slate-400 font-bold uppercase text-[10px]">Site Footprint Area</p><p class="text-slate-800 font-semibold mt-0.5">{{ user.site_area or '—' }}</p></div>
+    <div><p class="text-slate-400 font-bold uppercase text-[10px]">Site Direction</p><p class="text-slate-800 font-semibold mt-0.5">{{ user.site_direction or '—' }}</p></div>
+    <div><p class="text-slate-400 font-bold uppercase text-[10px]">Alternate Mobile</p><p class="text-slate-800 font-semibold mt-0.5">{{ user.alt_mobile or '—' }}</p></div>
+    <div><p class="text-slate-400 font-bold uppercase text-[10px]">Client Since</p><p class="text-slate-800 font-semibold mt-0.5">{{ user.created_at[:10] }}</p></div>
+    <div class="col-span-2"><p class="text-slate-400 font-bold uppercase text-[10px]">Address</p><p class="text-slate-800 font-semibold mt-0.5">{{ user.address or '—' }}</p></div>
+    <div class="col-span-4"><p class="text-slate-400 font-bold uppercase text-[10px]">Requirements / Notes</p><p class="text-slate-800 mt-0.5">{{ user.notes or '—' }}</p></div>
+  </div>
+  {% if user.site_photo_path %}
+  <div class="mt-4 pt-4 border-t">
+    <p class="text-slate-400 font-bold uppercase text-[10px] mb-2">Site Attachments <span class="font-normal normal-case">(click to zoom)</span></p>
+    <a href="{{ url_for('users.get_user_photo', uid=user.user_id) }}" target="_blank" rel="noopener">
+      <img src="{{ url_for('users.get_user_photo', uid=user.user_id) }}" class="max-w-md rounded border hover:opacity-90 transition-opacity cursor-zoom-in">
+    </a>
+  </div>
+  {% endif %}
+</div>
+
+<div id="quotations-section" class="bg-white rounded-xl shadow border border-slate-200 p-5 mb-6 scroll-mt-4">
+  <h3 class="text-sm font-bold text-slate-700 uppercase mb-3">📄 Quotations</h3>
+  <table class="w-full text-left text-xs">
+    <thead class="text-slate-400 uppercase text-[10px]"><tr><th class="p-2">Quote #</th><th class="p-2">Date</th><th class="p-2 text-right">Total</th><th class="p-2">Status</th><th class="p-2"></th></tr></thead>
+    <tbody class="divide-y divide-slate-100">
+    {% for q in quotes %}
+      <tr>
+        <td class="p-2 font-mono font-bold"><a href="{{ url_for('quotations.detail_quotation', qid=q.quote_id) }}" class="hover:text-blue-600 hover:underline">{{ q.quote_id }}</a></td>
+        <td class="p-2">{{ q.quote_date }}</td>
+        <td class="p-2 text-right font-mono font-bold fin-figure">₹{{ "%.2f"|format(q.total_amount) }}</td>
+        <td class="p-2"><span class="px-2 py-0.5 rounded-full border text-[10px] font-bold {{ q.badge.classes }}">{{ q.badge.label }}</span></td>
+        <td class="p-2 text-right">
+          <a href="{{ url_for('quotations.download_quotation', qid=q.quote_id) }}" class="text-blue-600 font-bold">PDF</a>
+          {% if can_write and q.status == 'accepted' and not q.converted_to_project %}
+          <form action="{{ url_for('quotations.convert_to_project', qid=q.quote_id) }}" method="POST" class="inline">
+            <button class="ml-2 text-indigo-600 font-bold">→ Project</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+    {% else %}<tr><td colspan="5" class="p-4 text-center text-slate-400">No quotations yet.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div id="projects-section" class="bg-white rounded-xl shadow border border-slate-200 p-5 mb-6 scroll-mt-4">
+  <h3 class="text-sm font-bold text-slate-700 uppercase mb-3">🏗️ Projects Worked On</h3>
+  <table class="w-full text-left text-xs">
+    <thead class="text-slate-400 uppercase text-[10px]"><tr><th class="p-2">Project #</th><th class="p-2">Title</th><th class="p-2">Progress</th><th class="p-2">Status</th><th class="p-2"></th></tr></thead>
+    <tbody class="divide-y divide-slate-100">
+    {% for p in projects %}
+      <tr>
+        <td class="p-2 font-mono font-bold">{{ p.project_id }}</td>
+        <td class="p-2">{{ p.title }}</td>
+        <td class="p-2">
+          <div class="w-24 bg-slate-100 rounded-full h-2"><div class="bg-indigo-600 h-2 rounded-full" style="width:{{ p.progress_percent }}%"></div></div>
+          <span class="text-[10px] text-slate-400">{{ p.progress_percent }}%</span>
+        </td>
+        <td class="p-2"><span class="px-2 py-0.5 rounded-full border text-[10px] font-bold {{ p.badge.classes }}">{{ p.badge.label }}</span></td>
+        <td class="p-2 text-right"><a href="{{ url_for('projects.detail_project', pid=p.project_id) }}" class="text-blue-600 font-bold">View →</a></td>
+      </tr>
+    {% else %}<tr><td colspan="5" class="p-4 text-center text-slate-400">No projects yet. Convert an accepted quotation to start one.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div id="bills-section" class="bg-white rounded-xl shadow border border-slate-200 p-5 mb-6 scroll-mt-4">
+  <h3 class="text-sm font-bold text-slate-700 uppercase mb-3">🧾 Bills</h3>
+  <table class="w-full text-left text-xs">
+    <thead class="text-slate-400 uppercase text-[10px]"><tr><th class="p-2">Bill #</th><th class="p-2">Date</th><th class="p-2 text-right">Total</th><th class="p-2 text-right">Balance</th><th class="p-2">Status</th><th class="p-2"></th></tr></thead>
+    <tbody class="divide-y divide-slate-100">
+    {% for b in bills %}
+      <tr>
+        <td class="p-2 font-mono font-bold">{{ b.bill_id }}</td>
+        <td class="p-2">{{ b.bill_date }}</td>
+        <td class="p-2 text-right font-mono font-bold fin-figure">₹{{ "%.2f"|format(b.total_amount) }}</td>
+        <td class="p-2 text-right font-mono font-bold fin-figure {% if b.balance > 0 %}text-red-600{% else %}text-emerald-600{% endif %}">₹{{ "%.2f"|format(b.balance) }}</td>
+        <td class="p-2"><span class="px-2 py-0.5 rounded-full border text-[10px] font-bold {{ b.badge.classes }}">{{ b.badge.label }}</span></td>
+        <td class="p-2 text-right"><a href="{{ url_for('bills.detail_bill', bid=b.bill_id) }}" class="text-blue-600 font-bold">View →</a></td>
+      </tr>
+    {% else %}<tr><td colspan="6" class="p-4 text-center text-slate-400">No bills yet.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{% if drawings_by_project %}
+<div id="drawings-section" class="bg-white rounded-xl shadow border border-slate-200 p-5 mb-6 scroll-mt-4">
+  <h3 class="text-sm font-bold text-slate-700 uppercase mb-3">📐 Drawings & Project Files</h3>
+  <div class="space-y-5">
+    {% for pf in drawings_by_project %}
+    <div class="border border-slate-200 rounded-lg p-4">
+      <div class="flex items-center justify-between mb-2">
+        <a href="{{ url_for('projects.detail_project', pid=pf.project_id) }}" class="font-mono font-bold text-blue-700 hover:underline text-xs">{{ pf.project_id }} — {{ pf.title }}</a>
+        <span class="text-[10px] text-slate-400 uppercase">{{ pf.status }}</span>
+      </div>
+      {% for category, files in pf.by_category.items() %}
+      <div class="mb-2">
+        <p class="text-[10px] font-bold text-slate-400 uppercase mb-1">{{ category }}</p>
+        <div class="flex flex-wrap gap-2">
+          {% for f in files %}
+          <a href="{{ url_for('projects.download_file', pid=pf.project_id, fid=f.id) }}" class="text-[11px] bg-slate-50 border border-slate-200 rounded px-2 py-1 hover:bg-blue-50 hover:border-blue-300 text-slate-700 flex items-center gap-1">
+            📎 {{ f.original_filename }} <span class="text-slate-400">({{ f.size_label }})</span>
+          </a>
+          {% endfor %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+{% if is_admin %}
+<form action="{{ url_for('users.delete_user', uid=user.user_id) }}" method="POST" onsubmit="return confirm('Delete this client permanently? This is only possible if they have no projects or bills.');">
+  <button class="text-xs text-red-500 font-bold hover:underline">🗑️ Delete Client</button>
+</form>
+{% endif %}
+
+{% if can_write %}
+<div id="edit_modal" class="hidden fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+  <div class="bg-white rounded-xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+    <div class="flex justify-between items-center p-5 border-b bg-slate-50">
+      <h3 class="font-bold text-slate-800">✏️ Edit Client</h3>
+      <button onclick="document.getElementById('edit_modal').classList.add('hidden')" class="text-slate-400 hover:text-slate-700 font-bold">✕</button>
+    </div>
+    <form action="{{ url_for('users.save_user') }}" method="POST" enctype="multipart/form-data" class="p-6 space-y-4 text-xs">
+      <input type="hidden" name="action_type" value="update">
+      <input type="hidden" name="user_id" value="{{ user.user_id }}">
+      <div class="grid grid-cols-2 gap-3">
+        <div><label class="font-bold text-slate-600">First Name *</label><input type="text" name="first_name" value="{{ user.first_name }}" required class="w-full p-2 border rounded mt-1 bg-slate-50 text-sm"></div>
+        <div><label class="font-bold text-slate-600">Last Name *</label><input type="text" name="last_name" value="{{ user.last_name }}" required class="w-full p-2 border rounded mt-1 bg-slate-50 text-sm"></div>
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div><label class="font-bold text-slate-600">Mobile *</label><input type="text" name="mobile" value="{{ user.mobile }}" required class="w-full p-2 border rounded mt-1 bg-slate-50"></div>
+        <div><label class="font-bold text-slate-600">Alternate No</label><input type="text" name="alt_mobile" value="{{ user.alt_mobile or '' }}" class="w-full p-2 border rounded mt-1 bg-slate-50"></div>
+      </div>
+      <div><label class="font-bold text-slate-600">Email</label><input type="email" name="email" value="{{ user.email or '' }}" class="w-full p-2 border rounded mt-1 bg-slate-50"></div>
+      <div><label class="font-bold text-slate-600">Address</label><input type="text" name="address" value="{{ user.address or '' }}" class="w-full p-2 border rounded mt-1 bg-slate-50"></div>
+      <div class="border-t pt-3 grid grid-cols-2 gap-3">
+        <div><label class="font-bold text-slate-600">Project Type</label><input type="text" name="project_type" value="{{ user.project_type or '' }}" class="w-full p-2 border rounded mt-1 bg-slate-50"></div>
+        <div><label class="font-bold text-slate-600">Site Footprint Area</label><input type="text" name="site_area" value="{{ user.site_area or '' }}" class="w-full p-2 border rounded mt-1 bg-slate-50"></div>
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div><label class="font-bold text-slate-600">Site Location</label><input type="text" name="site_location" value="{{ user.site_location or '' }}" class="w-full p-2 border rounded mt-1 bg-slate-50"></div>
+        <div><label class="font-bold text-slate-600">Site Direction</label><input type="text" name="site_direction" value="{{ user.site_direction or '' }}" class="w-full p-2 border rounded mt-1 bg-slate-50"></div>
+      </div>
+      <div><label class="font-bold text-slate-600">Notes</label><textarea name="notes" rows="2" class="w-full p-2 border rounded mt-1 bg-slate-50">{{ user.notes or '' }}</textarea></div>
+      <div>
+        <label class="font-bold text-slate-600 block">Replace Site Dimensions Photo</label>
+        <input type="file" name="dimensions_photo" accept="image/*" class="mt-1 block w-full text-slate-500 file:mr-2 file:py-1 file:px-2 file:rounded file:border-0 file:bg-slate-100 text-xs">
+      </div>
+      <button type="submit" class="w-full bg-amber-500 hover:bg-amber-600 text-white font-bold py-2.5 px-4 rounded text-xs uppercase tracking-wide shadow-md mt-2">💾 Save Changes</button>
+    </form>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
