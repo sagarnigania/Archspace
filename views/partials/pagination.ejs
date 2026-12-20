@@ -1,0 +1,63 @@
+<% if (pagination && pagination.total_items > 0) { %>
+<div class="px-4 sm:px-5 py-3 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-slate-500">
+  <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+    <span class="tabular-nums">
+      Showing <strong class="text-slate-800"><%= pagination.start_idx %>–<%= pagination.end_idx %></strong> of <strong class="text-slate-800"><%= pagination.total_items %></strong>
+    </span>
+    <label class="inline-flex items-center gap-1.5">
+      <span class="text-slate-400">Rows:</span>
+      <select aria-label="Rows per page" onchange="window.location.href=this.value" class="px-2 py-1 border rounded-md text-xs font-medium bg-white">
+        <% [12, 25, 50].forEach(function(sz) { %>
+        <option value="<%= page_href({ per_page: sz, page: 1 }) %>" <%= pagination.per_page === sz ? 'selected' : '' %>><%= sz %></option>
+        <% }); %>
+      </select>
+    </label>
+  </div>
+
+  <% if (pagination.total_pages > 1) { %>
+  <nav class="flex items-center gap-1 overflow-x-auto no-scrollbar" aria-label="Pagination">
+    <% if (pagination.has_prev) { %>
+    <a href="<%= page_href({ page: pagination.page - 1 }) %>" class="inline-flex items-center gap-1 px-2.5 h-8 rounded-lg border border-slate-200 text-slate-700 font-medium hover:bg-slate-50 shrink-0">
+      <%- include('./icons', { icon: 'chevron-left', cls: 'w-3.5 h-3.5' }) %>
+      <span class="hidden sm:inline">Prev</span>
+    </a>
+    <% } else { %>
+    <span class="inline-flex items-center gap-1 px-2.5 h-8 rounded-lg border border-slate-100 text-slate-300 shrink-0 cursor-not-allowed">
+      <%- include('./icons', { icon: 'chevron-left', cls: 'w-3.5 h-3.5' }) %>
+      <span class="hidden sm:inline">Prev</span>
+    </span>
+    <% } %>
+
+    <% if (pagination.pages[0] > 1) { %>
+    <a href="<%= page_href({ page: 1 }) %>" class="inline-flex items-center justify-center min-w-[32px] h-8 px-2 rounded-lg border border-slate-200 text-slate-700 font-medium hover:bg-slate-50 shrink-0">1</a>
+    <% if (pagination.pages[0] > 2) { %><span class="px-1 text-slate-400">…</span><% } %>
+    <% } %>
+
+    <% pagination.pages.forEach(function(p) { %>
+      <% if (p === pagination.page) { %>
+      <span class="inline-flex items-center justify-center min-w-[32px] h-8 px-2 rounded-lg bg-[#1D3557] dark:bg-blue-600 text-white font-semibold shrink-0 tabular-nums"><%= p %></span>
+      <% } else { %>
+      <a href="<%= page_href({ page: p }) %>" class="inline-flex items-center justify-center min-w-[32px] h-8 px-2 rounded-lg border border-slate-200 text-slate-700 font-medium hover:bg-slate-50 shrink-0 tabular-nums"><%= p %></a>
+      <% } %>
+    <% }); %>
+
+    <% if (pagination.pages[pagination.pages.length - 1] < pagination.total_pages) { %>
+    <% if (pagination.pages[pagination.pages.length - 1] < pagination.total_pages - 1) { %><span class="px-1 text-slate-400">…</span><% } %>
+    <a href="<%= page_href({ page: pagination.total_pages }) %>" class="inline-flex items-center justify-center min-w-[32px] h-8 px-2 rounded-lg border border-slate-200 text-slate-700 font-medium hover:bg-slate-50 shrink-0 tabular-nums"><%= pagination.total_pages %></a>
+    <% } %>
+
+    <% if (pagination.has_next) { %>
+    <a href="<%= page_href({ page: pagination.page + 1 }) %>" class="inline-flex items-center gap-1 px-2.5 h-8 rounded-lg border border-slate-200 text-slate-700 font-medium hover:bg-slate-50 shrink-0">
+      <span class="hidden sm:inline">Next</span>
+      <%- include('./icons', { icon: 'chevron-right', cls: 'w-3.5 h-3.5' }) %>
+    </a>
+    <% } else { %>
+    <span class="inline-flex items-center gap-1 px-2.5 h-8 rounded-lg border border-slate-100 text-slate-300 shrink-0 cursor-not-allowed">
+      <span class="hidden sm:inline">Next</span>
+      <%- include('./icons', { icon: 'chevron-right', cls: 'w-3.5 h-3.5' }) %>
+    </span>
+    <% } %>
+  </nav>
+  <% } %>
+</div>
+<% } %>

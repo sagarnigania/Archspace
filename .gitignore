@@ -6,3 +6,5 @@ assets/signature.*
 client_data/**/*
 !client_data/_unassigned/
 !client_data/**/.gitkeep
+.env
+

@@ -1,0 +1,10 @@
+<%- include('partials/header', { pageTitle: 'Not Found · ArchSpace' }) %>
+<div class="as-card max-w-md mx-auto p-10 text-center my-8">
+  <div class="w-12 h-12 rounded-xl bg-slate-100 text-slate-500 flex items-center justify-center mx-auto mb-4">
+    <%- include('partials/icons', { icon: 'search', cls: 'w-6 h-6' }) %>
+  </div>
+  <h1 class="font-display text-2xl font-bold text-slate-900">Page not found</h1>
+  <p class="text-sm text-slate-500 mt-2">The page you're looking for doesn't exist or may have been moved.</p>
+  <a href="/" class="as-btn-primary mt-6">Back to Dashboard</a>
+</div>
+<%- include('partials/footer') %>

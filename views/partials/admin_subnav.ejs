@@ -1,0 +1,26 @@
+<div class="as-tab-bar no-scrollbar mb-6" role="tablist" aria-label="Settings sections">
+  <a href="/admin/company" class="as-tab <%= settings_tab === 'company' ? 'is-active' : '' %>">
+    <%- include('./icons', { icon: 'company', cls: 'w-4 h-4' }) %>
+    <span>Company Profile</span>
+  </a>
+  <a href="/admin/policies" class="as-tab <%= settings_tab === 'policies' ? 'is-active' : '' %>">
+    <%- include('./icons', { icon: 'policy', cls: 'w-4 h-4' }) %>
+    <span>Policies &amp; Specs</span>
+  </a>
+  <a href="/admin/communications" class="as-tab <%= settings_tab === 'communications' ? 'is-active' : '' %>">
+    <%- include('./icons', { icon: 'email', cls: 'w-4 h-4' }) %>
+    <span>Email &amp; WhatsApp</span>
+  </a>
+  <a href="/admin/templates" class="as-tab <%= settings_tab === 'templates' ? 'is-active' : '' %>">
+    <%- include('./icons', { icon: 'layout', cls: 'w-4 h-4' }) %>
+    <span>PDF &amp; Email Designs</span>
+  </a>
+  <a href="/admin/backup" class="as-tab <%= settings_tab === 'backup' ? 'is-active' : '' %>">
+    <%- include('./icons', { icon: 'backup', cls: 'w-4 h-4' }) %>
+    <span>Backup &amp; Restore</span>
+  </a>
+  <a href="/admin/account" class="as-tab <%= settings_tab === 'account' ? 'is-active' : '' %>">
+    <%- include('./icons', { icon: 'lock', cls: 'w-4 h-4' }) %>
+    <span>Account &amp; Defaults</span>
+  </a>
+</div>

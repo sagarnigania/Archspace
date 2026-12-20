@@ -1,0 +1,683 @@
+<%- include('partials/header', { pageTitle: 'Dashboard · ArchSpace' }) %>
+
+<!-- Greeting & Quick Actions Header -->
+<div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">
+  <div>
+    <p class="text-xs font-medium text-slate-500 tabular-nums"><%= today_label %></p>
+    <h1 class="font-display text-2xl sm:text-[28px] font-bold text-slate-900 leading-tight mt-0.5">
+      <%= greeting_text %>, <%= (session.full_name || session.username || 'Studio').split(' ')[0] %>
+    </h1>
+    <p class="text-sm text-slate-500 mt-0.5">
+      <%= is_admin ? 'Live snapshot of studio projects, dues, approvals, and reminders.' : 'Quick access to your assigned modules and upcoming tasks.' %>
+    </p>
+  </div>
+  <div class="flex items-center gap-2 flex-wrap">
+    <% if (canRead('reminders')) { %>
+    <a href="/reminders" class="as-btn-secondary">
+      <%- include('partials/icons', { icon: 'clock', cls: 'w-4 h-4' }) %>
+      <span>Reminders</span>
+      <% if (overdue_reminders_count + due_today_reminders_count > 0) { %>
+      <span class="px-1.5 py-0.5 rounded-md bg-red-600 text-white text-[10px] font-bold tabular-nums leading-none"><%= overdue_reminders_count + due_today_reminders_count %></span>
+      <% } %>
+    </a>
+    <% } %>
+    <% if (canWrite('quotations')) { %>
+    <a href="/quotations/new" class="as-btn-secondary">
+      <%- include('partials/icons', { icon: 'plus', cls: 'w-4 h-4' }) %>
+      <span>New Quote</span>
+    </a>
+    <% } %>
+    <% if (canWrite('bills')) { %>
+    <a href="/bills/new" class="as-btn-primary">
+      <%- include('partials/icons', { icon: 'plus', cls: 'w-4 h-4' }) %>
+      <span>New Bill</span>
+    </a>
+    <% } %>
+  </div>
+</div>
+
+<% if (!is_admin) { %>
+<!-- RBAC-Aware Team Member Dashboard -->
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
+  <% if (canRead('clients')) { %>
+  <a href="/users" class="as-card p-4 sm:p-5 hover:border-slate-300 transition-colors">
+    <p class="text-xs font-medium text-slate-500">Clients Directory</p>
+    <p class="text-2xl sm:text-3xl font-bold text-slate-900 tabular-nums mt-1.5"><%= total_clients %></p>
+    <p class="text-xs text-blue-600 font-medium mt-2">Open clients →</p>
+  </a>
+  <% } %>
+  <% if (canRead('quotations')) { %>
+  <a href="/quotations" class="as-card p-4 sm:p-5 hover:border-slate-300 transition-colors">
+    <p class="text-xs font-medium text-slate-500">Quotations</p>
+    <p class="text-2xl sm:text-3xl font-bold text-slate-900 tabular-nums mt-1.5"><%= total_quotes %></p>
+    <p class="text-xs text-blue-600 font-medium mt-2"><%= Number(conversion_rate || 0).toFixed(1) %>% conversion →</p>
+  </a>
+  <% } %>
+  <% if (canRead('projects')) { %>
+  <a href="/projects" class="as-card p-4 sm:p-5 hover:border-slate-300 transition-colors">
+    <p class="text-xs font-medium text-slate-500">Active Projects</p>
+    <p class="text-2xl sm:text-3xl font-bold text-slate-900 tabular-nums mt-1.5"><%= active_projects %><span class="text-base font-medium text-slate-400"> / <%= total_projects %></span></p>
+    <p class="text-xs text-blue-600 font-medium mt-2">View projects →</p>
+  </a>
+  <% } %>
+  <% if (canRead('reminders')) { %>
+  <a href="/reminders" class="as-card p-4 sm:p-5 hover:border-slate-300 transition-colors <%= overdue_reminders_count > 0 ? 'border-red-300' : '' %>">
+    <p class="text-xs font-medium <%= overdue_reminders_count > 0 ? 'text-red-600' : 'text-slate-500' %>">Payment Reminders</p>
+    <p class="text-2xl sm:text-3xl font-bold <%= overdue_reminders_count > 0 ? 'text-red-600' : 'text-slate-900' %> tabular-nums mt-1.5"><%= pending_reminders_count %></p>
+    <p class="text-xs text-slate-500 mt-2"><%= overdue_reminders_count %> overdue · <%= due_today_reminders_count %> today</p>
+  </a>
+  <% } %>
+  <% if (canRead('bills') && !canRead('reminders')) { %>
+  <a href="/bills" class="as-card p-4 sm:p-5 hover:border-slate-300 transition-colors">
+    <p class="text-xs font-medium text-slate-500">Bills &amp; Invoices</p>
+    <p class="text-2xl sm:text-3xl font-bold text-slate-900 tabular-nums mt-1.5">Open</p>
+    <p class="text-xs text-blue-600 font-medium mt-2">Manage billing →</p>
+  </a>
+  <% } %>
+</div>
+
+<% if (canRead('reminders') && upcoming_reminders && upcoming_reminders.length) { %>
+<section class="as-card mb-6 overflow-hidden">
+  <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+    <div>
+      <h2 class="text-sm font-bold text-slate-900">Upcoming Payment Reminders</h2>
+      <p class="text-xs text-slate-500"><%= pending_reminders_count %> pending follow-ups</p>
+    </div>
+    <a href="/reminders" class="text-xs font-semibold text-blue-600 hover:underline">Open Reminders Hub →</a>
+  </div>
+  <div class="divide-y divide-slate-100">
+    <% upcoming_reminders.slice(0, 6).forEach(function(r) { %>
+    <a href="/bills/<%= r.bill_id %>" class="flex items-center justify-between gap-3 px-5 py-3.5 hover:bg-slate-50 <%= r.is_overdue ? 'bg-red-50/50' : '' %>">
+      <div class="min-w-0">
+        <p class="text-sm font-semibold text-slate-900 truncate"><%= r.first_name %> <%= r.last_name %></p>
+        <p class="text-xs text-slate-500 font-mono truncate"><%= r.bill_id %><% if (r.note) { %> <span class="font-sans">· <%= r.note %></span><% } %></p>
+      </div>
+      <div class="text-right shrink-0">
+        <p class="text-sm font-bold text-slate-900 tabular-nums fin-figure">₹<%= Number(r.amount || 0).toFixed(2) %></p>
+        <p class="text-[11px] tabular-nums <%= r.is_overdue ? 'text-red-600 font-semibold' : 'text-slate-500' %>">Due <%= r.due_date %><%= r.is_overdue ? ' · Overdue' : '' %></p>
+      </div>
+    </a>
+    <% }); %>
+  </div>
+</section>
+<% } %>
+
+<% } else { %>
+<!-- Full Admin Command Center -->
+
+<!-- Needs Attention Strip -->
+<% const attentionCount = overdue_bills.length + pending_approvals.length + overdue_reminders_count + due_today_reminders_count; %>
+<% if (attentionCount > 0) { %>
+<section class="grid grid-cols-1 md:grid-cols-3 gap-3 mb-6">
+  <a href="/reminders?status=overdue" class="as-card p-4 flex items-center justify-between gap-3 hover:border-red-300 transition-colors <%= overdue_reminders_count > 0 ? 'border-red-200 bg-red-50/40' : '' %>">
+    <div class="min-w-0">
+      <p class="text-[11px] font-bold uppercase tracking-wide <%= overdue_reminders_count > 0 ? 'text-red-600' : 'text-slate-400' %>">Reminders Due</p>
+      <p class="text-lg font-bold text-slate-900 tabular-nums mt-0.5"><%= overdue_reminders_count %> overdue · <%= due_today_reminders_count %> today</p>
+      <p class="text-xs text-slate-500">Follow up in Reminders Hub →</p>
+    </div>
+    <span class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 <%= overdue_reminders_count > 0 ? 'bg-red-100 text-red-700' : 'bg-slate-100 text-slate-500' %>">
+      <%- include('partials/icons', { icon: 'bell', cls: 'w-5 h-5' }) %>
+    </span>
+  </a>
+
+  <a href="/bills?status=overdue" class="as-card p-4 flex items-center justify-between gap-3 hover:border-amber-300 transition-colors <%= overdue_bills.length > 0 ? 'border-amber-200 bg-amber-50/40' : '' %>">
+    <div class="min-w-0">
+      <p class="text-[11px] font-bold uppercase tracking-wide <%= overdue_bills.length > 0 ? 'text-amber-700' : 'text-slate-400' %>">Overdue Bills</p>
+      <p class="text-lg font-bold text-slate-900 tabular-nums mt-0.5"><%= overdue_bills.length %> <%= overdue_bills.length === 1 ? 'bill' : 'bills' %> overdue</p>
+      <p class="text-xs text-slate-500">Review overdue invoices →</p>
+    </div>
+    <span class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 <%= overdue_bills.length > 0 ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-500' %>">
+      <%- include('partials/icons', { icon: 'clock', cls: 'w-5 h-5' }) %>
+    </span>
+  </a>
+
+  <a href="/quotations?status=pending_approval" class="as-card p-4 flex items-center justify-between gap-3 hover:border-blue-300 transition-colors <%= pending_approvals.length > 0 ? 'border-blue-200 bg-blue-50/40' : '' %>">
+    <div class="min-w-0">
+      <p class="text-[11px] font-bold uppercase tracking-wide <%= pending_approvals.length > 0 ? 'text-blue-700' : 'text-slate-400' %>">Quote Approvals</p>
+      <p class="text-lg font-bold text-slate-900 tabular-nums mt-0.5"><%= pending_approvals.length %> pending review</p>
+      <p class="text-xs text-slate-500">Approve send requests →</p>
+    </div>
+    <span class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 <%= pending_approvals.length > 0 ? 'bg-blue-100 text-blue-700' : 'bg-slate-100 text-slate-500' %>">
+      <%- include('partials/icons', { icon: 'shield', cls: 'w-5 h-5' }) %>
+    </span>
+  </a>
+</section>
+<% } %>
+
+<!-- Core KPI Strip -->
+<div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
+  <a href="/users" class="as-card p-4 sm:p-5 hover:border-slate-300 transition-colors">
+    <p class="text-xs font-medium text-slate-500">Total Clients</p>
+    <p class="text-2xl sm:text-[28px] font-bold text-slate-900 tabular-nums mt-1.5"><%= total_clients %></p>
+    <p class="text-xs text-slate-400 mt-1.5">View directory →</p>
+  </a>
+  <a href="/projects?status=active" class="as-card p-4 sm:p-5 hover:border-slate-300 transition-colors">
+    <p class="text-xs font-medium text-slate-500">Active Projects</p>
+    <p class="text-2xl sm:text-[28px] font-bold text-slate-900 tabular-nums mt-1.5"><%= active_projects %><span class="text-sm font-medium text-slate-400"> / <%= total_projects %></span></p>
+    <p class="text-xs text-slate-400 mt-1.5">Open tracker →</p>
+  </a>
+  <div class="as-card p-4 sm:p-5">
+    <p class="text-xs font-medium text-slate-500">Collected (All-Time)</p>
+    <p class="text-2xl sm:text-[28px] font-bold text-emerald-700 tabular-nums fin-figure mt-1.5">₹<%= Number(total_revenue || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 }) %></p>
+    <p class="text-xs text-slate-400 mt-1.5">Total received</p>
+  </div>
+  <a href="/bills?status=open" class="as-card p-4 sm:p-5 hover:border-red-300 transition-colors">
+    <p class="text-xs font-medium text-slate-500">Outstanding Dues</p>
+    <p class="text-2xl sm:text-[28px] font-bold <%= total_outstanding > 0 ? 'text-red-600' : 'text-emerald-700' %> tabular-nums fin-figure mt-1.5">₹<%= Number(total_outstanding || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 }) %></p>
+    <p class="text-xs text-slate-400 mt-1.5">Review open bills →</p>
+  </a>
+</div>
+
+<!-- Period Filter & Metrics -->
+<section class="as-card p-4 sm:p-5 mb-6">
+  <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 mb-4">
+    <div>
+      <h2 class="text-sm font-bold text-slate-900">Period Performance</h2>
+      <p class="text-xs text-slate-500"><%= period_label %></p>
+    </div>
+    <form method="get" id="filterForm" class="flex flex-col sm:flex-row gap-2 sm:items-center text-xs">
+      <select name="range" onchange="this.form.submit()" class="px-3 py-2 border rounded-lg font-medium text-sm bg-white">
+        <option value="7d" <%= quick === '7d' ? 'selected' : '' %>>Last 7 Days</option>
+        <option value="30d" <%= quick === '30d' ? 'selected' : '' %>>Last 30 Days</option>
+        <option value="90d" <%= quick === '90d' ? 'selected' : '' %>>Last 90 Days</option>
+        <option value="ytd" <%= quick === 'ytd' ? 'selected' : '' %>>Year to Date</option>
+        <option value="12m" <%= quick === '12m' ? 'selected' : '' %>>Last 12 Months</option>
+        <option value="all" <%= quick === 'all' ? 'selected' : '' %>>All Time</option>
+        <option value="custom" <%= !quick ? 'selected' : '' %>>Custom Range</option>
+      </select>
+      <div class="flex items-center gap-2">
+        <input type="date" name="date_from" value="<%= date_from %>" onchange="document.querySelector('[name=range]').value='custom'; this.form.submit()" class="px-2.5 py-2 border rounded-lg flex-1 min-w-0">
+        <span class="text-slate-400 shrink-0">to</span>
+        <input type="date" name="date_to" value="<%= date_to %>" onchange="document.querySelector('[name=range]').value='custom'; this.form.submit()" class="px-2.5 py-2 border rounded-lg flex-1 min-w-0">
+      </div>
+    </form>
+  </div>
+  <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+    <div class="as-card-subtle p-3.5 fin-figure">
+      <p class="text-[11px] font-medium text-slate-500">Revenue</p>
+      <p class="text-lg sm:text-xl font-bold text-emerald-700 tabular-nums mt-0.5">₹<%= Number(period_revenue || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 }) %></p>
+    </div>
+    <div class="as-card-subtle p-3.5 fin-figure">
+      <p class="text-[11px] font-medium text-slate-500">Monthly Avg</p>
+      <p class="text-lg sm:text-xl font-bold text-slate-900 tabular-nums mt-0.5">₹<%= Number(monthly_average || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 }) %></p>
+    </div>
+    <div class="as-card-subtle p-3.5">
+      <p class="text-[11px] font-medium text-slate-500">Quotations</p>
+      <p class="text-lg sm:text-xl font-bold text-slate-900 tabular-nums mt-0.5"><%= period_quotes %></p>
+    </div>
+    <div class="as-card-subtle p-3.5">
+      <p class="text-[11px] font-medium text-slate-500">Bills Raised</p>
+      <p class="text-lg sm:text-xl font-bold text-slate-900 tabular-nums mt-0.5"><%= period_bills %></p>
+    </div>
+    <div class="as-card-subtle p-3.5 col-span-2 sm:col-span-1">
+      <p class="text-[11px] font-medium text-slate-500">New Clients</p>
+      <p class="text-lg sm:text-xl font-bold text-slate-900 tabular-nums mt-0.5"><%= period_new_clients %></p>
+    </div>
+  </div>
+</section>
+
+<!-- GST Summary -->
+<% if (gst_summary) { %>
+<% const gst_qs_from = (gst_date_from !== '2000-01-01') ? gst_date_from : ''; %>
+<% const gst_qs_to = (gst_date_to !== '9999-12-31') ? gst_date_to : ''; %>
+<section class="as-card p-4 sm:p-5 mb-6">
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+    <div>
+      <h2 class="text-sm font-bold text-slate-900">GST Collection Summary</h2>
+      <p class="text-xs text-slate-500"><%= period_label %> · Admin only</p>
+    </div>
+    <div class="flex items-center gap-2">
+      <a href="/reports/financial?date_from=<%= encodeURIComponent(gst_qs_from) %>&date_to=<%= encodeURIComponent(gst_qs_to) %>" class="as-btn-secondary">Full Report</a>
+      <a href="/reports/financial/export.xlsx?date_from=<%= encodeURIComponent(gst_qs_from) %>&date_to=<%= encodeURIComponent(gst_qs_to) %>" class="as-btn-emerald">
+        <%- include('partials/icons', { icon: 'download', cls: 'w-4 h-4' }) %>
+        <span>Export Excel</span>
+      </a>
+    </div>
+  </div>
+  <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+    <div class="as-card-subtle p-3.5 fin-figure">
+      <p class="text-[11px] font-medium text-slate-500">Amount Received</p>
+      <p class="text-lg sm:text-xl font-bold text-slate-900 tabular-nums mt-0.5">₹<%= Number(gst_summary.total_received || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 }) %></p>
+    </div>
+    <div class="bg-amber-50 border border-amber-200 rounded-[10px] p-3.5 fin-figure">
+      <p class="text-[11px] font-medium text-amber-700">GST Collected</p>
+      <p class="text-lg sm:text-xl font-bold text-amber-800 tabular-nums mt-0.5">₹<%= Number(gst_summary.total_gst || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 }) %></p>
+    </div>
+    <div class="bg-emerald-50 border border-emerald-200 rounded-[10px] p-3.5 fin-figure">
+      <p class="text-[11px] font-medium text-emerald-700">Net After GST</p>
+      <p class="text-lg sm:text-xl font-bold text-emerald-800 tabular-nums mt-0.5">₹<%= Number(gst_summary.total_net || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 }) %></p>
+    </div>
+    <div class="bg-red-50 border border-red-200 rounded-[10px] p-3.5 fin-figure">
+      <p class="text-[11px] font-medium text-red-700">Discount Given</p>
+      <p class="text-lg sm:text-xl font-bold text-red-700 tabular-nums mt-0.5">₹<%= Number(gst_summary.total_discount || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 }) %></p>
+    </div>
+  </div>
+</section>
+<% } %>
+
+<!-- Charts Grid -->
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-6">
+  <div class="lg:col-span-2 as-card p-4 sm:p-5">
+    <h3 class="text-sm font-bold text-slate-900 mb-3">Monthly Revenue Trend</h3>
+    <div class="relative"><canvas id="revenueChart" height="120" class="fin-figure"></canvas></div>
+  </div>
+  <div class="as-card p-4 sm:p-5">
+    <h3 class="text-sm font-bold text-slate-900 mb-3">Project Status</h3>
+    <div class="relative max-w-[280px] mx-auto"><canvas id="projectChart" height="200"></canvas></div>
+  </div>
+</div>
+
+<div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+  <div class="as-card p-4 sm:p-5">
+    <h3 class="text-sm font-bold text-slate-900 mb-3">Yearly Revenue</h3>
+    <canvas id="yearlyChart" height="145" class="fin-figure"></canvas>
+  </div>
+  <div class="as-card p-4 sm:p-5">
+    <h3 class="text-sm font-bold text-slate-900 mb-3">Payment Methods (This Period)</h3>
+    <div class="relative max-w-[260px] mx-auto"><canvas id="methodChart" height="180" class="fin-figure"></canvas></div>
+  </div>
+</div>
+
+<div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+  <div class="as-card p-4 sm:p-5">
+    <h3 class="text-sm font-bold text-slate-900 mb-3">Quotation Funnel</h3>
+    <canvas id="quoteChart" height="140"></canvas>
+  </div>
+  <div class="as-card p-4 sm:p-5">
+    <h3 class="text-sm font-bold text-slate-900 mb-3">Bill Status Breakdown</h3>
+    <canvas id="billStatusChart" height="140"></canvas>
+  </div>
+</div>
+
+<!-- Upcoming Reminders Preview -->
+<% if (upcoming_reminders && upcoming_reminders.length) { %>
+<section class="as-card mb-6 overflow-hidden">
+  <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-2">
+    <div>
+      <h2 class="text-sm font-bold text-slate-900">Upcoming Payment Reminders</h2>
+      <p class="text-xs text-slate-500 tabular-nums"><%= pending_reminders_count %> pending · <%= overdue_reminders_count %> overdue</p>
+    </div>
+    <a href="/reminders" class="text-xs font-semibold text-blue-600 hover:underline shrink-0">Open Reminders Hub →</a>
+  </div>
+  <div class="md:hidden divide-y divide-slate-100">
+    <% upcoming_reminders.slice(0, 6).forEach(function(r) { %>
+    <a href="/bills/<%= r.bill_id %>" class="block p-4 <%= r.is_overdue ? 'bg-red-50/60' : '' %>">
+      <div class="flex items-start justify-between gap-3">
+        <div class="min-w-0">
+          <p class="text-sm font-semibold text-slate-900 truncate"><%= r.first_name %> <%= r.last_name %></p>
+          <p class="text-xs text-slate-500 font-mono mt-0.5"><%= r.bill_id %><%= r.note ? ` · ${r.note}` : '' %></p>
+        </div>
+        <p class="text-sm font-bold text-slate-900 tabular-nums fin-figure shrink-0">₹<%= Number(r.amount || 0).toFixed(2) %></p>
+      </div>
+      <div class="flex items-center justify-between mt-2 text-xs">
+        <span class="<%= r.is_overdue ? 'text-red-600 font-semibold' : 'text-slate-500' %> tabular-nums">Due <%= r.due_date %><%= r.is_overdue ? ' · Overdue' : '' %></span>
+        <span class="text-blue-600 font-semibold">Manage →</span>
+      </div>
+    </a>
+    <% }); %>
+  </div>
+  <div class="hidden md:block as-table-wrap">
+    <table class="w-full text-left text-sm">
+      <thead>
+        <tr><th class="px-5 py-3">Client</th><th class="px-4 py-3">Bill #</th><th class="px-4 py-3 text-right">Amount</th><th class="px-4 py-3">Due Date</th><th class="px-4 py-3">Note</th><th class="px-5 py-3"></th></tr>
+      </thead>
+      <tbody>
+      <% upcoming_reminders.slice(0, 6).forEach(function(r) { %>
+        <tr class="<%= r.is_overdue ? 'bg-red-50/60' : '' %>">
+          <td class="px-5 py-3"><a href="/users/<%= r.user_id %>" class="font-semibold text-slate-800 hover:text-blue-600"><%= r.first_name %> <%= r.last_name %></a></td>
+          <td class="px-4 py-3"><a href="/bills/<%= r.bill_id %>" class="font-mono text-xs text-blue-600 hover:underline"><%= r.bill_id %></a></td>
+          <td class="px-4 py-3 text-right font-mono font-semibold fin-figure">₹<%= Number(r.amount || 0).toFixed(2) %></td>
+          <td class="px-4 py-3 text-xs tabular-nums <%= r.is_overdue ? 'text-red-600 font-semibold' : 'text-slate-600' %>"><%= r.due_date %><%= r.is_overdue ? ' · Overdue' : '' %></td>
+          <td class="px-4 py-3 text-xs text-slate-500"><%= r.note || '—' %></td>
+          <td class="px-5 py-3 text-right"><a href="/bills/<%= r.bill_id %>" class="text-xs text-blue-600 font-semibold hover:underline">Manage →</a></td>
+        </tr>
+      <% }); %>
+      </tbody>
+    </table>
+  </div>
+</section>
+<% } %>
+
+<!-- Project Collections -->
+<section class="as-card mb-6 overflow-hidden">
+  <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+    <h2 class="text-sm font-bold text-slate-900">Project Collections</h2>
+    <a href="/projects" class="text-xs font-semibold text-blue-600 hover:underline">All projects →</a>
+  </div>
+  <% if (project_collections && project_collections.length) { %>
+  <div class="md:hidden divide-y divide-slate-100">
+    <% project_collections.forEach(function(p) { %>
+    <a href="/projects/<%= p.project_id %>" class="block p-4 hover:bg-slate-50">
+      <div class="flex items-start justify-between gap-3">
+        <div class="min-w-0">
+          <p class="text-xs font-mono font-semibold text-blue-600"><%= p.project_id %></p>
+          <p class="text-sm font-semibold text-slate-900 truncate mt-0.5"><%= p.title %></p>
+          <p class="text-xs text-slate-500"><%= p.first_name %> <%= p.last_name %></p>
+        </div>
+        <div class="text-right shrink-0 fin-figure">
+          <p class="text-xs text-slate-500">Pending</p>
+          <p class="text-sm font-bold tabular-nums <%= p.pending > 0 ? 'text-red-600' : 'text-emerald-700' %>">₹<%= Number(p.pending || 0).toFixed(0) %></p>
+        </div>
+      </div>
+      <div class="grid grid-cols-3 gap-2 mt-3 pt-2.5 border-t border-slate-100 text-[11px] fin-figure">
+        <div><span class="text-slate-400 block">Quoted</span><span class="font-semibold tabular-nums">₹<%= Number(p.budget || 0).toFixed(0) %></span></div>
+        <div><span class="text-slate-400 block">Billed</span><span class="font-semibold tabular-nums">₹<%= Number(p.billed || 0).toFixed(0) %></span></div>
+        <div class="text-right"><span class="text-slate-400 block">Collected</span><span class="font-semibold text-emerald-700 tabular-nums">₹<%= Number(p.collected || 0).toFixed(0) %></span></div>
+      </div>
+    </a>
+    <% }); %>
+  </div>
+  <div class="hidden md:block as-table-wrap">
+    <table class="w-full text-left text-sm">
+      <thead>
+        <tr><th class="px-5 py-3">Project</th><th class="px-4 py-3">Client</th><th class="px-4 py-3 text-right">Quoted</th><th class="px-4 py-3 text-right">Billed</th><th class="px-4 py-3 text-right">Collected</th><th class="px-5 py-3 text-right">Pending</th></tr>
+      </thead>
+      <tbody>
+      <% project_collections.forEach(function(p) { %>
+        <tr>
+          <td class="px-5 py-3"><a href="/projects/<%= p.project_id %>" class="font-mono text-xs font-bold text-blue-600 hover:underline"><%= p.project_id %></a><span class="block text-xs text-slate-500"><%= p.title %></span></td>
+          <td class="px-4 py-3 text-slate-700"><%= p.first_name %> <%= p.last_name %></td>
+          <td class="px-4 py-3 text-right font-mono text-xs fin-figure">₹<%= Number(p.budget || 0).toFixed(0) %></td>
+          <td class="px-4 py-3 text-right font-mono text-xs fin-figure">₹<%= Number(p.billed || 0).toFixed(0) %></td>
+          <td class="px-4 py-3 text-right font-mono text-xs text-emerald-700 font-semibold fin-figure">₹<%= Number(p.collected || 0).toFixed(0) %></td>
+          <td class="px-5 py-3 text-right font-mono text-xs font-bold fin-figure <%= p.pending > 0 ? 'text-red-600' : 'text-emerald-700' %>">₹<%= Number(p.pending || 0).toFixed(0) %></td>
+        </tr>
+      <% }); %>
+      </tbody>
+    </table>
+  </div>
+  <% } else { %>
+  <p class="px-5 py-8 text-center text-sm text-slate-400">No active projects yet.</p>
+  <% } %>
+</section>
+
+<!-- Conversion & Top Clients -->
+<div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+  <div class="as-card p-5">
+    <p class="text-xs font-medium text-slate-500">Quotation Conversion Rate</p>
+    <p class="text-3xl font-bold text-slate-900 tabular-nums mt-2"><%= Number(conversion_rate || 0).toFixed(1) %>%</p>
+    <p class="text-xs text-slate-500 mt-1.5"><%= accepted_quotes %> accepted of <%= total_quotes %> total quotations</p>
+  </div>
+  <div class="as-card p-5 md:col-span-2">
+    <h3 class="text-sm font-bold text-slate-900 mb-3">Top Clients by Revenue</h3>
+    <% if (top_clients && top_clients.length) { %>
+    <div class="divide-y divide-slate-100">
+      <% top_clients.forEach(function(c) { %>
+      <a href="/users/<%= c.user_id %>" class="flex justify-between items-center py-2.5 text-sm hover:text-blue-600 transition-colors">
+        <span class="font-medium text-slate-800"><%= c.first_name %> <%= c.last_name %></span>
+        <span class="font-mono font-semibold text-emerald-700 fin-figure">₹<%= Number(c.revenue || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 }) %></span>
+      </a>
+      <% }); %>
+    </div>
+    <% } else { %>
+    <p class="text-sm text-slate-400">No payments recorded yet.</p>
+    <% } %>
+  </div>
+</div>
+
+<!-- Overdue Bills -->
+<% if (overdue_bills && overdue_bills.length) { %>
+<section class="as-card border-red-200 mb-6 overflow-hidden">
+  <div class="px-5 py-4 border-b border-red-200 bg-red-50 flex items-center justify-between">
+    <h2 class="text-sm font-bold text-red-700">Overdue Bills</h2>
+    <span class="text-xs font-semibold text-red-600 tabular-nums"><%= overdue_bills.length %> needing follow-up</span>
+  </div>
+  <div class="md:hidden divide-y divide-slate-100">
+    <% overdue_bills.forEach(function(b) { %>
+    <a href="/bills/<%= b.bill_id %>" class="block p-4 hover:bg-slate-50">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <p class="font-mono text-xs font-bold text-slate-900"><%= b.bill_id %></p>
+          <p class="text-sm text-slate-700"><%= b.first_name %> <%= b.last_name %></p>
+        </div>
+        <p class="text-sm font-bold text-red-600 tabular-nums fin-figure">₹<%= Number(b.balance || 0).toFixed(2) %></p>
+      </div>
+      <p class="text-xs text-red-600 mt-1 tabular-nums">Due <%= b.due_date %></p>
+    </a>
+    <% }); %>
+  </div>
+  <div class="hidden md:block as-table-wrap">
+    <table class="w-full text-left text-sm">
+      <thead>
+        <tr><th class="px-5 py-3">Bill #</th><th class="px-4 py-3">Client</th><th class="px-4 py-3">Due Date</th><th class="px-4 py-3 text-right">Balance</th><th class="px-5 py-3"></th></tr>
+      </thead>
+      <tbody>
+      <% overdue_bills.forEach(function(b) { %>
+        <tr>
+          <td class="px-5 py-3 font-mono text-xs font-bold"><%= b.bill_id %></td>
+          <td class="px-4 py-3"><%= b.first_name %> <%= b.last_name %></td>
+          <td class="px-4 py-3 text-xs text-red-600 font-semibold tabular-nums"><%= b.due_date %></td>
+          <td class="px-4 py-3 text-right font-mono text-xs font-bold text-red-600 fin-figure">₹<%= Number(b.balance || 0).toFixed(2) %></td>
+          <td class="px-5 py-3 text-right"><a href="/bills/<%= b.bill_id %>" class="text-xs text-blue-600 font-semibold hover:underline">View →</a></td>
+        </tr>
+      <% }); %>
+      </tbody>
+    </table>
+  </div>
+</section>
+<% } %>
+<% } %>
+
+<!-- Recent Activity Strip (RBAC-filtered by allowed modules) -->
+<%
+const showRecQ = canRead('quotations');
+const showRecP = canRead('projects');
+const showRecB = canRead('bills');
+const recCols = (showRecQ ? 1 : 0) + (showRecP ? 1 : 0) + (showRecB ? 1 : 0);
+%>
+<% if (recCols > 0) { %>
+<div class="grid grid-cols-1 <%= recCols >= 3 ? 'lg:grid-cols-3' : (recCols === 2 ? 'lg:grid-cols-2' : '') %> gap-4">
+  <% if (showRecQ) { %>
+  <div class="as-card p-4 sm:p-5">
+    <div class="flex items-center justify-between mb-3">
+      <h3 class="text-sm font-bold text-slate-900">Recent Quotations</h3>
+      <a href="/quotations" class="text-xs text-blue-600 font-medium hover:underline">View all</a>
+    </div>
+    <div class="divide-y divide-slate-100">
+      <% if (recent_quotes && recent_quotes.length) { %>
+        <% recent_quotes.forEach(function(q) { %>
+        <a href="/quotations/<%= q.quote_id %>" class="flex justify-between items-center gap-3 py-2.5 hover:bg-slate-50 -mx-2 px-2 rounded-lg transition-colors">
+          <div class="min-w-0">
+            <span class="block font-mono text-xs font-semibold text-slate-900 truncate"><%= q.quote_id %></span>
+            <span class="block text-xs text-slate-500 truncate"><%= q.client_name %></span>
+          </div>
+          <span class="px-2 py-0.5 rounded-md border text-[10.5px] font-semibold shrink-0 <%= q.badge.classes %>"><%= q.badge.label %></span>
+        </a>
+        <% }); %>
+      <% } else { %>
+        <p class="text-xs text-slate-400 py-4 text-center">No quotations yet.</p>
+      <% } %>
+    </div>
+  </div>
+  <% } %>
+
+  <% if (showRecP) { %>
+  <div class="as-card p-4 sm:p-5">
+    <div class="flex items-center justify-between mb-3">
+      <h3 class="text-sm font-bold text-slate-900">Recent Projects</h3>
+      <a href="/projects" class="text-xs text-blue-600 font-medium hover:underline">View all</a>
+    </div>
+    <div class="divide-y divide-slate-100">
+      <% if (recent_projects && recent_projects.length) { %>
+        <% recent_projects.forEach(function(p) { %>
+        <a href="/projects/<%= p.project_id %>" class="flex justify-between items-center gap-3 py-2.5 hover:bg-slate-50 -mx-2 px-2 rounded-lg transition-colors">
+          <div class="min-w-0">
+            <span class="block font-mono text-xs font-semibold text-slate-900 truncate"><%= p.project_id %></span>
+            <span class="block text-xs text-slate-500 truncate"><%= p.first_name %> <%= p.last_name %></span>
+          </div>
+          <span class="px-2 py-0.5 rounded-md border text-[10.5px] font-semibold shrink-0 <%= p.badge.classes %>"><%= p.badge.label %></span>
+        </a>
+        <% }); %>
+      <% } else { %>
+        <p class="text-xs text-slate-400 py-4 text-center">No projects yet.</p>
+      <% } %>
+    </div>
+  </div>
+  <% } %>
+
+  <% if (showRecB) { %>
+  <div class="as-card p-4 sm:p-5">
+    <div class="flex items-center justify-between mb-3">
+      <h3 class="text-sm font-bold text-slate-900">Recent Bills</h3>
+      <a href="/bills" class="text-xs text-blue-600 font-medium hover:underline">View all</a>
+    </div>
+    <div class="divide-y divide-slate-100">
+      <% if (recent_bills && recent_bills.length) { %>
+        <% recent_bills.forEach(function(b) { %>
+        <a href="/bills/<%= b.bill_id %>" class="flex justify-between items-center gap-3 py-2.5 hover:bg-slate-50 -mx-2 px-2 rounded-lg transition-colors">
+          <div class="min-w-0">
+            <span class="block font-mono text-xs font-semibold text-slate-900 truncate"><%= b.bill_id %></span>
+            <span class="block text-xs text-slate-500 truncate"><%= b.first_name %> <%= b.last_name %></span>
+          </div>
+          <span class="px-2 py-0.5 rounded-md border text-[10.5px] font-semibold shrink-0 <%= b.badge.classes %>"><%= b.badge.label %></span>
+        </a>
+        <% }); %>
+      <% } else { %>
+        <p class="text-xs text-slate-400 py-4 text-center">No bills yet.</p>
+      <% } %>
+    </div>
+  </div>
+  <% } %>
+</div>
+<% } %>
+
+<% if (is_admin) { %>
+<script>
+(function() {
+  var charts = [];
+  var monthLabels = <%- JSON.stringify(month_labels) %>;
+  var monthValues = <%- JSON.stringify(month_values) %>;
+  var projectLabels = <%- JSON.stringify(project_chart_labels) %>;
+  var projectValues = <%- JSON.stringify(project_chart_values) %>;
+  var yearLabels = <%- JSON.stringify(year_labels) %>;
+  var yearValues = <%- JSON.stringify(year_values) %>;
+  var methodLabels = <%- JSON.stringify(method_labels) %>;
+  var methodValues = <%- JSON.stringify(method_values) %>;
+  var quoteLabels = <%- JSON.stringify(quote_status_labels) %>;
+  var quoteValues = <%- JSON.stringify(quote_status_values) %>;
+  var billLabels = <%- JSON.stringify(bill_status_labels) %>;
+  var billValues = <%- JSON.stringify(bill_status_values) %>;
+
+  function renderCharts() {
+    charts.forEach(function(c) { c.destroy(); });
+    charts = [];
+
+    var isDark = document.documentElement.classList.contains('dark');
+    var gridColor = isDark ? 'rgba(148,163,184,0.14)' : 'rgba(15,23,42,0.06)';
+    var tickColor = isDark ? '#94a3b8' : '#64748b';
+    var navy = isDark ? '#60A5FA' : '#1D3557';
+    var navyFill = isDark ? 'rgba(96,165,250,0.14)' : 'rgba(29,53,87,0.08)';
+    var bronze = isDark ? '#D4A96A' : '#A67C44';
+    var green = isDark ? '#34D399' : '#15803D';
+    var palette = isDark
+      ? ['#60A5FA', '#34D399', '#D4A96A', '#94A3B8', '#F87171', '#A78BFA', '#38BDF8']
+      : ['#1D3557', '#15803D', '#A67C44', '#64748B', '#DC2626', '#4F46E5', '#CBD5E1'];
+
+    Chart.defaults.color = tickColor;
+    Chart.defaults.font.family = "'Instrument Sans', system-ui, sans-serif";
+
+    charts.push(new Chart(document.getElementById('revenueChart'), {
+      type: 'line',
+      data: {
+        labels: monthLabels,
+        datasets: [{
+          label: 'Revenue (INR)',
+          data: monthValues,
+          borderColor: navy,
+          backgroundColor: navyFill,
+          borderWidth: 2,
+          fill: true,
+          tension: 0.32,
+          pointRadius: 3.5,
+          pointHoverRadius: 5,
+          pointBackgroundColor: navy
+        }]
+      },
+      options: {
+        responsive: true,
+        plugins: { legend: { display: false } },
+        scales: {
+          y: { beginAtZero: true, grid: { color: gridColor } },
+          x: { grid: { display: false } }
+        }
+      }
+    }));
+
+    charts.push(new Chart(document.getElementById('projectChart'), {
+      type: 'doughnut',
+      data: {
+        labels: projectLabels,
+        datasets: [{ data: projectValues, backgroundColor: palette, borderWidth: 0 }]
+      },
+      options: {
+        cutout: '62%',
+        plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, padding: 12, font: { size: 11 } } } }
+      }
+    }));
+
+    charts.push(new Chart(document.getElementById('yearlyChart'), {
+      type: 'bar',
+      data: {
+        labels: yearLabels,
+        datasets: [{ label: 'Revenue (INR)', data: yearValues, backgroundColor: green, borderRadius: 6, maxBarThickness: 44 }]
+      },
+      options: {
+        plugins: { legend: { display: false } },
+        scales: {
+          y: { beginAtZero: true, grid: { color: gridColor } },
+          x: { grid: { display: false } }
+        }
+      }
+    }));
+
+    charts.push(new Chart(document.getElementById('methodChart'), {
+      type: 'doughnut',
+      data: {
+        labels: methodLabels,
+        datasets: [{ data: methodValues, backgroundColor: palette, borderWidth: 0 }]
+      },
+      options: {
+        cutout: '52%',
+        plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, padding: 12, font: { size: 11 } } } }
+      }
+    }));
+
+    charts.push(new Chart(document.getElementById('quoteChart'), {
+      type: 'bar',
+      data: {
+        labels: quoteLabels,
+        datasets: [{ label: 'Quotations', data: quoteValues, backgroundColor: navy, borderRadius: 5, maxBarThickness: 28 }]
+      },
+      options: {
+        indexAxis: 'y',
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { beginAtZero: true, grid: { color: gridColor } },
+          y: { grid: { display: false } }
+        }
+      }
+    }));
+
+    charts.push(new Chart(document.getElementById('billStatusChart'), {
+      type: 'bar',
+      data: {
+        labels: billLabels,
+        datasets: [{ label: 'Bills', data: billValues, backgroundColor: bronze, borderRadius: 5, maxBarThickness: 28 }]
+      },
+      options: {
+        indexAxis: 'y',
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { beginAtZero: true, grid: { color: gridColor } },
+          y: { grid: { display: false } }
+        }
+      }
+    }));
+  }
+
+  renderCharts();
+  window.addEventListener('archspace:theme-change', renderCharts);
+})();
+</script>
+<% } %>
+<%- include('partials/footer') %>

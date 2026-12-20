@@ -1,0 +1,67 @@
+<%- include('../partials/header', { pageTitle: `Review Final Bill · ${project.project_id}` }) %>
+
+<div class="mb-5">
+  <a href="/projects/<%= project.project_id %>" class="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-blue-600 mb-1.5">
+    <%- include('../partials/icons', { icon: 'back', cls: 'w-3.5 h-3.5' }) %>
+    <span>Back to Project</span>
+  </a>
+  <h1 class="font-display text-2xl font-bold text-slate-900">Review Final GST Bill <span class="font-mono text-lg text-blue-600"><%= project.project_id %></span></h1>
+</div>
+
+<div class="as-alert-success rounded-xl p-4 mb-6 text-sm font-medium">
+  The full quoted amount for this project has been invoiced and received. You can now generate the final GST tax invoice.
+</div>
+
+<section class="as-card p-5 mb-5">
+  <h2 class="text-sm font-bold text-slate-900 mb-3">Client &amp; Project</h2>
+  <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm text-slate-600">
+    <p><span class="text-slate-400">Client:</span> <span class="font-medium text-slate-900"><%= project.first_name %> <%= project.last_name %></span></p>
+    <p><span class="text-slate-400">Project:</span> <span class="font-medium text-slate-900"><%= project.title %></span></p>
+    <p><span class="text-slate-400">Quotation:</span> <span class="font-mono"><%= project.quote_id || '—' %></span></p>
+    <p><span class="text-slate-400">Project ID:</span> <span class="font-mono"><%= project.project_id %></span></p>
+  </div>
+</section>
+
+<section class="as-card overflow-hidden mb-6">
+  <div class="px-5 py-4 border-b border-slate-200">
+    <h2 class="text-sm font-bold text-slate-900">Payments Already Received</h2>
+  </div>
+  <div class="as-table-wrap">
+    <table class="w-full text-left text-xs">
+      <thead>
+        <tr><th class="px-5 py-3">Invoice</th><th class="px-4 py-3">Date</th><th class="px-4 py-3 text-right">Amount</th><th class="px-5 py-3 text-right">Received</th></tr>
+      </thead>
+      <tbody>
+        <% if (progress_bills && progress_bills.length) { %>
+          <% progress_bills.forEach(function(b, idx) { %>
+          <tr>
+            <td class="px-5 py-3 font-mono font-semibold whitespace-nowrap">Payment <%= idx + 1 %> — <%= b.bill_id %></td>
+            <td class="px-4 py-3 tabular-nums whitespace-nowrap"><%= b.bill_date %></td>
+            <td class="px-4 py-3 text-right font-mono fin-figure whitespace-nowrap">₹<%= Number(b.total_amount || 0).toFixed(2) %></td>
+            <td class="px-5 py-3 text-right font-mono font-semibold text-emerald-700 fin-figure whitespace-nowrap">₹<%= Number(b.amount_paid || 0).toFixed(2) %></td>
+          </tr>
+          <% }); %>
+        <% } else { %><tr><td colspan="4" class="px-5 py-6 text-center text-slate-400">No progress invoices recorded.</td></tr><% } %>
+      </tbody>
+    </table>
+  </div>
+  <div class="p-5 border-t border-slate-200 space-y-1.5 text-sm bg-slate-50">
+    <% if (quote) { %>
+    <div class="flex justify-between fin-figure"><span class="text-slate-500">Subtotal (per quotation <%= quote.quote_id %>)</span><span class="font-mono font-semibold">₹<%= Number(quote.subtotal || 0).toFixed(2) %></span></div>
+    <div class="flex justify-between fin-figure"><span class="text-slate-500">GST (<%= quote.gst_rate %>%)</span><span class="font-mono font-semibold">₹<%= Number(quote.gst_amount || 0).toFixed(2) %></span></div>
+    <% } %>
+    <div class="flex justify-between text-base border-t border-slate-200 pt-2 fin-figure"><span class="font-bold text-slate-900">Quoted / Total Amount</span><span class="font-mono font-bold text-emerald-700">₹<%= Number(quoted_amount || 0).toFixed(2) %></span></div>
+    <div class="flex justify-between fin-figure"><span class="font-semibold text-slate-700">Total Received</span><span class="font-mono font-bold text-emerald-700">₹<%= Number(total_received || 0).toFixed(2) %></span></div>
+    <div class="flex justify-between fin-figure"><span class="font-semibold text-slate-700">Outstanding</span><span class="font-mono font-bold text-slate-900">₹0.00</span></div>
+  </div>
+</section>
+
+<form action="/projects/<%= project.project_id %>/final-bill/generate" method="POST"
+      data-confirm="Generate the final GST tax invoice? This action is final and marks the project as fully settled."
+      data-confirm-title="Generate Final GST Bill"
+      data-confirm-label="Generate Invoice"
+      data-confirm-danger="0">
+  <button type="submit" class="as-btn-emerald w-full py-3.5 text-sm">Generate Final GST Bill</button>
+</form>
+
+<%- include('../partials/footer') %>

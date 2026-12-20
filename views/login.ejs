@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Sign In · ArchSpace</title>
+  <meta name="theme-color" content="#132238">
+  <script src="/static/js/tailwind.js"></script>
+  <link rel="stylesheet" href="/static/css/archspace.css">
+</head>
+<body class="min-h-screen flex flex-col lg:flex-row bg-[#F5F6F8] dark:bg-[#0D111A]">
+
+  <!-- Left Editorial Architectural Panel (Desktop lg+) -->
+  <section class="hidden lg:flex lg:w-[46%] xl:w-[48%] relative flex-col justify-between p-12 xl:p-16 bg-[#132238] text-white overflow-hidden">
+    <div class="as-blueprint-grid absolute inset-0 opacity-60 pointer-events-none"></div>
+    <svg class="absolute bottom-0 right-0 w-[480px] h-[360px] opacity-[0.14] pointer-events-none" viewBox="0 0 480 360" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true">
+      <rect x="60" y="90" width="220" height="270"/>
+      <rect x="280" y="150" width="160" height="210"/>
+      <line x1="60" y1="150" x2="280" y2="150"/>
+      <line x1="60" y1="210" x2="280" y2="210"/>
+      <line x1="60" y1="270" x2="280" y2="270"/>
+      <line x1="170" y1="90" x2="170" y2="360"/>
+      <line x1="360" y1="150" x2="360" y2="360"/>
+      <path d="M120 90 L170 30 L220 90"/>
+      <line x1="40" y1="30" x2="40" y2="360" stroke-dasharray="4 4"/>
+      <circle cx="170" cy="30" r="3" fill="#D4A96A" stroke="none"/>
+      <circle cx="280" cy="150" r="3" fill="#D4A96A" stroke="none"/>
+    </svg>
+
+    <div class="relative z-10 flex items-center gap-3">
+      <span class="w-10 h-10 rounded-xl bg-[#A67C44] text-white flex items-center justify-center shadow-lg">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 20h18"/>
+          <path d="M5 20V8l7-5 7 5v12"/>
+          <path d="M9 20v-7h6v7"/>
+        </svg>
+      </span>
+      <div>
+        <span class="block text-lg font-bold tracking-tight leading-none">ArchSpace</span>
+        <span class="block text-[10px] uppercase tracking-[0.18em] text-slate-300 mt-1">Studio Operations</span>
+      </div>
+    </div>
+
+    <div class="relative z-10 max-w-md my-auto py-12">
+      <h1 class="font-display text-4xl xl:text-[42px] leading-[1.16] font-normal text-white">
+        Every drawing, quote, and invoice in quiet order.
+      </h1>
+      <p class="text-slate-300 text-sm leading-relaxed mt-5">
+        Built for architecture and interior practices to manage client briefs, milestone progress, GST billing, and site files from desktop, tablet, or field phone.
+      </p>
+      <div class="mt-8 pt-6 border-t border-white/15 flex items-center gap-6 text-xs text-slate-300 tracking-wide">
+        <span>Clients</span>
+        <span class="text-[#D4A96A]">·</span>
+        <span>Quotations</span>
+        <span class="text-[#D4A96A]">·</span>
+        <span>Projects</span>
+        <span class="text-[#D4A96A]">·</span>
+        <span>GST Billing</span>
+      </div>
+    </div>
+
+    <p class="relative z-10 text-xs text-slate-400">© 2026 ArchSpace Workspace</p>
+  </section>
+
+  <!-- Right Sign-In Panel (All Viewports) -->
+  <main class="flex-1 flex flex-col justify-center items-center px-5 py-10 sm:px-8">
+    <div class="w-full max-w-[400px]">
+      <!-- Compact Brand Header for Mobile & Tablet -->
+      <div class="flex lg:hidden items-center justify-center gap-2.5 mb-8">
+        <span class="w-10 h-10 rounded-xl bg-[#1D3557] text-white flex items-center justify-center shadow-sm">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 20h18"/>
+            <path d="M5 20V8l7-5 7 5v12"/>
+            <path d="M9 20v-7h6v7"/>
+          </svg>
+        </span>
+        <div>
+          <span class="block text-xl font-bold tracking-tight text-slate-900 leading-none">ArchSpace</span>
+          <span class="block text-[10px] uppercase tracking-[0.16em] text-slate-500 mt-1">Studio Operations</span>
+        </div>
+      </div>
+
+      <div class="as-card p-6 sm:p-8">
+        <h2 class="font-display text-2xl font-bold text-slate-900 leading-snug">Sign in</h2>
+        <p class="text-sm text-slate-500 mt-1 mb-6">Enter your workspace credentials to continue.</p>
+
+        <% if (flashes && flashes.length) { %>
+        <div class="space-y-2 mb-5">
+          <% flashes.forEach(function(f) { %>
+          <div class="px-3.5 py-2.5 rounded-xl text-xs font-medium <%= f.category === 'error' ? 'as-alert-error' : 'as-alert-success' %>">
+            <%= f.message %>
+          </div>
+          <% }); %>
+        </div>
+        <% } %>
+
+        <form method="POST" class="space-y-4">
+          <div>
+            <label for="username" class="block text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5">Username</label>
+            <input type="text" id="username" name="username" required autofocus autocomplete="username"
+              class="w-full px-3.5 py-2.5 border text-sm"
+              placeholder="Enter username">
+          </div>
+          <div>
+            <label for="password" class="block text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5">Password</label>
+            <input type="password" id="password" name="password" required autocomplete="current-password"
+              class="w-full px-3.5 py-2.5 border text-sm"
+              placeholder="Enter password">
+          </div>
+          <button type="submit" class="as-btn-primary w-full py-3 mt-2 text-sm">
+            Sign In to Workspace
+          </button>
+        </form>
+      </div>
+
+      <p class="text-center text-slate-400 text-xs mt-6 lg:hidden">© 2026 ArchSpace Workspace</p>
+    </div>
+  </main>
+
+</body>
+</html>

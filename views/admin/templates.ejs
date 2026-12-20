@@ -1,0 +1,666 @@
+<%- include('../partials/header', { pageTitle: 'PDF & Email Designs · Settings' }) %>
+
+<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
+  <div>
+    <h1 class="font-display text-2xl font-bold text-slate-900">Settings</h1>
+    <p class="text-xs text-slate-500 mt-0.5">Choose the visual layout for outgoing Quotation PDFs, Billing PDFs, and client emails. Original classic formats remain available anytime.</p>
+  </div>
+</div>
+<%- include('../partials/admin_subnav') %>
+
+<form action="/admin/templates" method="POST" class="space-y-6" id="templatesForm">
+
+  <!-- Quotation PDF Design -->
+  <section class="as-card p-5 sm:p-6">
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-slate-200 pb-3 mb-5">
+      <div>
+        <h2 class="text-sm font-bold text-slate-900">Quotation PDF Design</h2>
+        <p class="text-xs text-slate-500 mt-0.5">Applied whenever you download, email, or WhatsApp a quotation PDF.</p>
+      </div>
+      <span class="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+        Active:
+        <span class="text-slate-900" id="activeQuotationLabel"><%= (pdf_templates.find(t => t.id === selected_quotation_pdf) || pdf_templates[0]).name %></span>
+      </span>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <% pdf_templates.forEach(function(tpl) {
+           const active = selected_quotation_pdf === tpl.id;
+      %>
+      <label class="tpl-card group relative flex flex-col rounded-xl border-2 p-3 cursor-pointer transition-all <%= active ? 'is-selected' : '' %>"
+             data-group="quotation_pdf_template" data-name="<%= tpl.name %>">
+        <input type="radio" name="quotation_pdf_template" value="<%= tpl.id %>" <%= active ? 'checked' : '' %> class="sr-only">
+
+        <!-- Miniature PDF wireframe swatch -->
+        <div class="relative w-full aspect-[3/4] rounded-lg overflow-hidden border mb-3 flex flex-col"
+             style="background:<%= tpl.swatch.bg %>; border-color:<%= tpl.swatch.rule %>;">
+          <% if (tpl.id === 'classic') { %>
+            <div class="px-2.5 pt-2.5 pb-1.5 flex items-start justify-between border-b-2" style="border-color:<%= tpl.swatch.accent %>;">
+              <div class="space-y-1 w-2/3"><div class="h-1.5 rounded bg-slate-800 w-3/4"></div><div class="h-1 rounded bg-slate-300 w-full"></div></div>
+              <div class="h-1 rounded w-1/4" style="background:<%= tpl.swatch.accent %>;"></div>
+            </div>
+            <div class="p-2.5 flex-1 flex flex-col gap-2">
+              <div class="h-2 w-1/2 rounded bg-slate-800"></div>
+              <div class="grid grid-cols-2 gap-1.5">
+                <div class="h-7 rounded border" style="background:<%= tpl.swatch.tint %>; border-color:<%= tpl.swatch.rule %>;"></div>
+                <div class="h-7 rounded border" style="background:<%= tpl.swatch.tint %>; border-color:<%= tpl.swatch.rule %>;"></div>
+              </div>
+              <div class="space-y-0.5 flex-1">
+                <div class="h-2.5 rounded-t bg-slate-900"></div>
+                <div class="h-2.5 border border-slate-200 bg-white"></div>
+                <div class="h-2.5 border border-slate-200" style="background:<%= tpl.swatch.tint %>;"></div>
+                <div class="h-2.5 border border-slate-200 bg-white"></div>
+              </div>
+              <div class="h-3 rounded border" style="background:#FBF6EC; border-color:<%= tpl.swatch.accent %>;"></div>
+            </div>
+          <% } else if (tpl.id === 'modern') { %>
+            <div class="px-2.5 py-3 flex items-center justify-between border-b-2" style="background:<%= tpl.swatch.header %>; border-color:<%= tpl.swatch.accent %>;">
+              <div class="flex items-center gap-1.5">
+                <div class="w-4 h-4 rounded bg-white"></div>
+                <div class="space-y-0.5"><div class="h-1.5 w-10 rounded bg-white"></div><div class="h-1 w-7 rounded bg-slate-300"></div></div>
+              </div>
+              <div class="space-y-0.5 text-right"><div class="h-1 w-6 ml-auto rounded" style="background:<%= tpl.swatch.accent %>;"></div><div class="h-2 w-8 ml-auto rounded bg-white"></div></div>
+            </div>
+            <div class="p-2.5 flex-1 flex flex-col gap-2">
+              <div class="h-6 rounded flex items-center justify-end p-1" style="background:<%= tpl.swatch.tint %>;">
+                <div class="h-4 w-1/2 rounded" style="background:<%= tpl.swatch.header %>;"></div>
+              </div>
+              <div class="flex gap-2">
+                <div class="w-1/2 h-5 border-l-2 pl-1 flex flex-col justify-center gap-0.5" style="border-color:<%= tpl.swatch.accent %>;"><div class="h-1 w-4/5 bg-slate-400 rounded"></div><div class="h-1 w-3/5 bg-slate-300 rounded"></div></div>
+                <div class="w-1/2 h-5 border-l-2 pl-1 flex flex-col justify-center gap-0.5" style="border-color:<%= tpl.swatch.header %>;"><div class="h-1 w-4/5 bg-slate-400 rounded"></div><div class="h-1 w-3/5 bg-slate-300 rounded"></div></div>
+              </div>
+              <div class="space-y-1 flex-1">
+                <div class="h-2.5 rounded-sm" style="background:<%= tpl.swatch.header %>;"></div>
+                <div class="h-2 border-b border-slate-100"></div>
+                <div class="h-2 rounded-sm" style="background:<%= tpl.swatch.tint %>;"></div>
+                <div class="h-2 border-b border-slate-100"></div>
+              </div>
+              <div class="h-3.5 w-1/2 ml-auto rounded" style="background:<%= tpl.swatch.header %>;"></div>
+            </div>
+          <% } else if (tpl.id === 'editorial') { %>
+            <div class="px-2.5 pt-3 pb-2 text-center border-b" style="background:<%= tpl.swatch.header %>; border-color:<%= tpl.swatch.accent %>;">
+              <div class="h-1.5 w-14 mx-auto rounded" style="background:<%= tpl.swatch.ink %>;"></div>
+              <div class="h-1 w-10 mx-auto rounded mt-1" style="background:<%= tpl.swatch.accent %>;"></div>
+            </div>
+            <div class="p-2.5 flex-1 flex flex-col gap-2">
+              <div class="h-2.5 w-2/3 rounded" style="background:<%= tpl.swatch.ink %>;"></div>
+              <div class="grid grid-cols-4 gap-1 border-y py-1.5" style="border-color:<%= tpl.swatch.rule %>;">
+                <div class="h-2 rounded-sm bg-stone-300"></div><div class="h-2 rounded-sm bg-stone-300"></div><div class="h-2 rounded-sm bg-stone-300"></div><div class="h-2 rounded-sm" style="background:<%= tpl.swatch.accent %>;"></div>
+              </div>
+              <div class="space-y-1.5 flex-1 pt-1">
+                <div class="h-px bg-stone-700"></div>
+                <div class="h-px bg-stone-200"></div>
+                <div class="h-px bg-stone-200"></div>
+                <div class="h-px bg-stone-200"></div>
+                <div class="h-px bg-stone-200"></div>
+              </div>
+              <div class="h-3.5 w-1/2 ml-auto border-y" style="background:<%= tpl.swatch.tint %>; border-color:<%= tpl.swatch.accent %>;"></div>
+            </div>
+          <% } else { %>
+            <div class="m-1.5 p-1.5 border flex-1 flex flex-col gap-1.5 relative" style="border-color:<%= tpl.swatch.header %>;">
+              <div class="flex border" style="border-color:<%= tpl.swatch.header %>;">
+                <div class="w-1 shrink-0" style="background:<%= tpl.swatch.accent %>;"></div>
+                <div class="flex-1 p-1" style="background:<%= tpl.swatch.tint %>;"><div class="h-1.5 w-3/4 bg-slate-900 mb-0.5"></div><div class="h-1 w-1/2 bg-slate-400"></div></div>
+                <div class="w-10 border-l flex flex-col" style="border-color:<%= tpl.swatch.header %>;">
+                  <div class="h-2" style="background:<%= tpl.swatch.header %>;"></div>
+                  <div class="flex-1 bg-white"></div>
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-1">
+                <div class="h-5 border border-slate-400"><div class="h-1.5 bg-slate-200"></div></div>
+                <div class="h-5 border border-slate-400"><div class="h-1.5 bg-slate-200"></div></div>
+              </div>
+              <div class="flex-1 flex flex-col border border-slate-300">
+                <div class="h-2" style="background:<%= tpl.swatch.header %>;"></div>
+                <div class="flex-1 border-b border-slate-200"></div>
+                <div class="flex-1 border-b border-slate-200" style="background:<%= tpl.swatch.tint %>;"></div>
+                <div class="flex-1"></div>
+              </div>
+              <div class="h-2.5 border" style="background:#ECFDF5; border-color:<%= tpl.swatch.accent %>;"></div>
+            </div>
+          <% } %>
+
+          <span class="tpl-check absolute top-2 right-2 w-5 h-5 rounded-full items-center justify-center bg-slate-900 text-white shadow <%= active ? 'flex' : 'hidden' %>">
+            <%- include('../partials/icons', { icon: 'check', cls: 'w-3 h-3' }) %>
+          </span>
+        </div>
+
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <div class="text-sm font-bold text-slate-900 leading-tight"><%= tpl.name %></div>
+            <div class="text-[11px] font-medium text-slate-500 mt-0.5"><%= tpl.tagline %></div>
+          </div>
+          <% if (tpl.isOriginal) { %>
+            <span class="shrink-0 text-[10px] font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200">Original</span>
+          <% } %>
+        </div>
+        <p class="text-[11px] text-slate-500 leading-relaxed mt-1.5 mb-3 flex-1"><%= tpl.description %></p>
+
+        <button type="button"
+                onclick="event.preventDefault(); event.stopPropagation(); openTplPreview('quotation', '<%= tpl.id %>', '<%= tpl.name %>');"
+                class="w-full py-2 px-3 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition-colors min-h-[38px]">
+          Live Preview PDF
+        </button>
+      </label>
+      <% }); %>
+    </div>
+  </section>
+
+  <!-- Billing PDF Design -->
+  <section class="as-card p-5 sm:p-6">
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-slate-200 pb-3 mb-5">
+      <div>
+        <h2 class="text-sm font-bold text-slate-900">Billing, Receipt &amp; Reminder PDF Design</h2>
+        <p class="text-xs text-slate-500 mt-0.5">Applied to regular bills, Final GST Tax Invoices, payment receipts, and payment reminders.</p>
+      </div>
+      <span class="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+        Active:
+        <span class="text-slate-900" id="activeBillLabel"><%= (pdf_templates.find(t => t.id === selected_bill_pdf) || pdf_templates[0]).name %></span>
+      </span>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <% pdf_templates.forEach(function(tpl) {
+           const active = selected_bill_pdf === tpl.id;
+      %>
+      <label class="tpl-card group relative flex flex-col rounded-xl border-2 p-3 cursor-pointer transition-all <%= active ? 'is-selected' : '' %>"
+             data-group="bill_pdf_template" data-name="<%= tpl.name %>">
+        <input type="radio" name="bill_pdf_template" value="<%= tpl.id %>" <%= active ? 'checked' : '' %> class="sr-only">
+
+        <!-- Miniature Invoice wireframe swatch -->
+        <div class="relative w-full aspect-[3/4] rounded-lg overflow-hidden border mb-3 flex flex-col"
+             style="background:<%= tpl.swatch.bg %>; border-color:<%= tpl.swatch.rule %>;">
+          <% if (tpl.id === 'classic') { %>
+            <div class="px-2.5 pt-2.5 pb-1.5 flex items-start justify-between border-b-2" style="border-color:<%= tpl.swatch.accent %>;">
+              <div class="space-y-1 w-2/3"><div class="h-1.5 rounded bg-slate-800 w-3/4"></div><div class="h-1 rounded bg-slate-300 w-full"></div></div>
+              <div class="h-1 rounded w-1/4" style="background:<%= tpl.swatch.accent %>;"></div>
+            </div>
+            <div class="p-2.5 flex-1 flex flex-col gap-2">
+              <div class="h-2 w-2/5 rounded bg-slate-800"></div>
+              <div class="grid grid-cols-2 gap-1.5">
+                <div class="h-6 rounded border" style="background:<%= tpl.swatch.tint %>; border-color:<%= tpl.swatch.rule %>;"></div>
+                <div class="h-6 rounded border" style="background:<%= tpl.swatch.tint %>; border-color:<%= tpl.swatch.rule %>;"></div>
+              </div>
+              <div class="space-y-0.5 flex-1">
+                <div class="h-2.5 rounded-t bg-slate-900"></div>
+                <div class="h-2.5 border border-slate-200 bg-white"></div>
+                <div class="h-2.5 border border-slate-200" style="background:<%= tpl.swatch.tint %>;"></div>
+              </div>
+              <div class="flex items-end justify-between gap-2">
+                <div class="w-6 h-6 border border-slate-300 rounded-sm bg-slate-50"></div>
+                <div class="h-3 flex-1 rounded border" style="background:#FBF6EC; border-color:<%= tpl.swatch.accent %>;"></div>
+              </div>
+            </div>
+          <% } else if (tpl.id === 'modern') { %>
+            <div class="px-2.5 py-3 flex items-center justify-between border-b-2" style="background:<%= tpl.swatch.header %>; border-color:<%= tpl.swatch.accent %>;">
+              <div class="flex items-center gap-1.5">
+                <div class="w-4 h-4 rounded bg-white"></div>
+                <div class="space-y-0.5"><div class="h-1.5 w-10 rounded bg-white"></div><div class="h-1 w-7 rounded bg-slate-300"></div></div>
+              </div>
+              <div class="px-1.5 py-0.5 rounded-full text-[7px] font-bold text-white" style="background:<%= tpl.swatch.accent %>;">DUE</div>
+            </div>
+            <div class="p-2.5 flex-1 flex flex-col gap-2">
+              <div class="h-6 rounded flex items-center justify-end p-1" style="background:<%= tpl.swatch.tint %>;">
+                <div class="h-4 w-1/2 rounded" style="background:<%= tpl.swatch.header %>;"></div>
+              </div>
+              <div class="space-y-1 flex-1">
+                <div class="h-2.5 rounded-sm" style="background:<%= tpl.swatch.header %>;"></div>
+                <div class="h-2 border-b border-slate-100"></div>
+                <div class="h-2 rounded-sm" style="background:<%= tpl.swatch.tint %>;"></div>
+              </div>
+              <div class="flex items-end justify-between gap-2">
+                <div class="w-6 h-6 rounded border border-slate-200 bg-slate-50"></div>
+                <div class="h-3.5 w-1/2 rounded" style="background:<%= tpl.swatch.header %>;"></div>
+              </div>
+            </div>
+          <% } else if (tpl.id === 'editorial') { %>
+            <div class="px-2.5 pt-3 pb-2 text-center border-b" style="background:<%= tpl.swatch.header %>; border-color:<%= tpl.swatch.accent %>;">
+              <div class="h-1.5 w-14 mx-auto rounded" style="background:<%= tpl.swatch.ink %>;"></div>
+              <div class="h-1 w-9 mx-auto rounded mt-1" style="background:<%= tpl.swatch.accent %>;"></div>
+            </div>
+            <div class="p-2.5 flex-1 flex flex-col gap-2">
+              <div class="h-2.5 w-3/5 rounded" style="background:<%= tpl.swatch.ink %>;"></div>
+              <div class="space-y-1.5 flex-1 pt-1">
+                <div class="h-px bg-stone-700"></div>
+                <div class="h-px bg-stone-200"></div>
+                <div class="h-px bg-stone-200"></div>
+                <div class="h-px bg-stone-200"></div>
+              </div>
+              <div class="h-3.5 w-1/2 ml-auto border-y" style="background:<%= tpl.swatch.tint %>; border-color:<%= tpl.swatch.accent %>;"></div>
+              <div class="flex justify-between pt-1">
+                <div class="w-5 h-5 border border-stone-300"></div>
+                <div class="w-10 border-t border-stone-400 self-end"></div>
+              </div>
+            </div>
+          <% } else { %>
+            <div class="m-1.5 p-1.5 border flex-1 flex flex-col gap-1.5" style="border-color:<%= tpl.swatch.header %>;">
+              <div class="flex border" style="border-color:<%= tpl.swatch.header %>;">
+                <div class="w-1 shrink-0" style="background:<%= tpl.swatch.accent %>;"></div>
+                <div class="flex-1 p-1" style="background:<%= tpl.swatch.tint %>;"><div class="h-1.5 w-3/4 bg-slate-900 mb-0.5"></div><div class="h-1 w-1/2 bg-slate-400"></div></div>
+                <div class="w-10 border-l flex flex-col" style="border-color:<%= tpl.swatch.header %>;">
+                  <div class="h-2" style="background:<%= tpl.swatch.header %>;"></div>
+                  <div class="flex-1 bg-white"></div>
+                </div>
+              </div>
+              <div class="flex-1 flex flex-col border border-slate-300">
+                <div class="h-2" style="background:<%= tpl.swatch.header %>;"></div>
+                <div class="flex-1 border-b border-slate-200"></div>
+                <div class="flex-1 border-b border-slate-200" style="background:<%= tpl.swatch.tint %>;"></div>
+              </div>
+              <div class="h-2.5 border" style="background:#ECFDF5; border-color:<%= tpl.swatch.accent %>;"></div>
+              <div class="flex justify-between items-end">
+                <div class="w-5 h-5 border border-slate-400"></div>
+                <div class="w-10 h-4 border border-slate-400"><div class="h-1.5 bg-slate-200"></div></div>
+              </div>
+            </div>
+          <% } %>
+
+          <span class="tpl-check absolute top-2 right-2 w-5 h-5 rounded-full items-center justify-center bg-slate-900 text-white shadow <%= active ? 'flex' : 'hidden' %>">
+            <%- include('../partials/icons', { icon: 'check', cls: 'w-3 h-3' }) %>
+          </span>
+        </div>
+
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <div class="text-sm font-bold text-slate-900 leading-tight"><%= tpl.name %></div>
+            <div class="text-[11px] font-medium text-slate-500 mt-0.5"><%= tpl.tagline %></div>
+          </div>
+          <% if (tpl.isOriginal) { %>
+            <span class="shrink-0 text-[10px] font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200">Original</span>
+          <% } %>
+        </div>
+        <p class="text-[11px] text-slate-500 leading-relaxed mt-1.5 mb-3 flex-1"><%= tpl.description %></p>
+
+        <button type="button"
+                onclick="event.preventDefault(); event.stopPropagation(); openTplPreview('bill', '<%= tpl.id %>', '<%= tpl.name %>');"
+                class="w-full py-2 px-3 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition-colors min-h-[38px]">
+          Live Preview PDF
+        </button>
+      </label>
+      <% }); %>
+    </div>
+  </section>
+
+  <!-- Email Design -->
+  <section class="as-card p-5 sm:p-6">
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-slate-200 pb-3 mb-5">
+      <div>
+        <h2 class="text-sm font-bold text-slate-900">Email Format Design</h2>
+        <p class="text-xs text-slate-500 mt-0.5">Applied to quotation emails, invoices, payment receipts, reminders, project deliverables, and test emails.</p>
+      </div>
+      <span class="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+        Active:
+        <span class="text-slate-900" id="activeEmailLabel"><%= (email_templates.find(t => t.id === selected_email_template) || email_templates[0]).name %></span>
+      </span>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <% email_templates.forEach(function(tpl) {
+           const active = selected_email_template === tpl.id;
+      %>
+      <label class="tpl-card group relative flex flex-col rounded-xl border-2 p-3 cursor-pointer transition-all <%= active ? 'is-selected' : '' %>"
+             data-group="email_template" data-name="<%= tpl.name %>">
+        <input type="radio" name="email_template" value="<%= tpl.id %>" <%= active ? 'checked' : '' %> class="sr-only">
+
+        <!-- Miniature Email wireframe swatch -->
+        <div class="relative w-full aspect-[4/3] rounded-lg overflow-hidden border mb-3 p-2.5 flex flex-col justify-center"
+             style="background:<%= tpl.swatch.bg %>; border-color:<%= tpl.swatch.rule %>;">
+          <div class="rounded-md overflow-hidden border shadow-sm flex flex-col h-full"
+               style="background:#FFFFFF; border-color:<%= tpl.swatch.rule %>;">
+            <div class="px-2 py-2 flex items-center justify-between border-b-2"
+                 style="background:<%= tpl.swatch.header %>; border-color:<%= tpl.swatch.accent %>;">
+              <div class="h-1.5 w-10 rounded <%= (tpl.id === 'modern' || tpl.id === 'slate') ? 'bg-white' : 'bg-slate-800' %>"></div>
+              <div class="h-1.5 w-6 rounded" style="background:<%= tpl.swatch.accent %>;"></div>
+            </div>
+            <div class="p-2 flex-1 flex flex-col gap-1.5 justify-center">
+              <div class="h-1.5 w-3/4 rounded bg-slate-700"></div>
+              <div class="h-1 w-full rounded bg-slate-200"></div>
+              <div class="h-1 w-5/6 rounded bg-slate-200"></div>
+              <% if (tpl.id !== 'classic') { %>
+                <div class="mt-1 h-4 rounded-sm border <%= tpl.id === 'editorial' ? 'border-l-2' : '' %>"
+                     style="background:<%= tpl.id === 'slate' ? '#0F172A' : tpl.swatch.tint %>; border-color:<%= tpl.id === 'editorial' ? tpl.swatch.accent : tpl.swatch.rule %>;"></div>
+              <% } %>
+            </div>
+            <div class="px-2 py-1" style="background:<%= tpl.id === 'slate' ? '#1E293B' : '#F1F5F9' %>;">
+              <div class="h-1 w-2/3 rounded <%= tpl.id === 'slate' ? 'bg-slate-500' : 'bg-slate-300' %>"></div>
+            </div>
+          </div>
+
+          <span class="tpl-check absolute top-2 right-2 w-5 h-5 rounded-full items-center justify-center bg-slate-900 text-white shadow <%= active ? 'flex' : 'hidden' %>">
+            <%- include('../partials/icons', { icon: 'check', cls: 'w-3 h-3' }) %>
+          </span>
+        </div>
+
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <div class="text-sm font-bold text-slate-900 leading-tight"><%= tpl.name %></div>
+            <div class="text-[11px] font-medium text-slate-500 mt-0.5"><%= tpl.tagline %></div>
+          </div>
+          <% if (tpl.isOriginal) { %>
+            <span class="shrink-0 text-[10px] font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200">Original</span>
+          <% } %>
+        </div>
+        <p class="text-[11px] text-slate-500 leading-relaxed mt-1.5 mb-3 flex-1"><%= tpl.description %></p>
+
+        <button type="button"
+                onclick="event.preventDefault(); event.stopPropagation(); openTplPreview('email', '<%= tpl.id %>', '<%= tpl.name %>');"
+                class="w-full py-2 px-3 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition-colors min-h-[38px]">
+          Live Preview Email
+        </button>
+      </label>
+      <% }); %>
+    </div>
+  </section>
+
+  <!-- Sticky Save Footer -->
+  <div class="as-card p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+    <p class="text-xs text-slate-500">
+      Changes take effect immediately for all newly downloaded PDFs and outbound emails. Stored securely in your existing settings backup.
+    </p>
+    <button type="submit" class="as-btn-primary w-full sm:w-auto sm:px-8 shrink-0">Save Design Settings</button>
+  </div>
+</form>
+
+<!-- Inline Live Preview Modal (pdf.js canvas for PDFs + srcdoc for emails — works inside iframes & mobile without Chrome blocking) -->
+<div id="tplPreviewModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-xs p-2 sm:p-5" role="dialog" aria-modal="true" aria-labelledby="tplPreviewTitle">
+  <div class="w-full max-w-4xl h-[92vh] sm:h-[88vh] bg-white rounded-2xl shadow-2xl overflow-hidden flex flex-col border border-slate-200">
+    <div class="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-slate-50">
+      <div class="min-w-0">
+        <h3 id="tplPreviewTitle" class="text-sm font-bold text-slate-900 truncate">Preview</h3>
+        <p id="tplPreviewSubtitle" class="text-[11px] text-slate-500">Sample preview using your saved company name, logo, bank details &amp; terms.</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <select id="tplPreviewVariant" class="hidden text-xs px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white text-slate-800" onchange="updateTplPreviewVariant()">
+        </select>
+        <div id="tplEmailWidthToggle" class="hidden items-center rounded-lg border border-slate-300 bg-white overflow-hidden text-[11px] font-semibold">
+          <button type="button" id="emailDeskBtn" onclick="setEmailPreviewWidth('desktop')" class="px-2.5 py-1.5 bg-slate-900 text-white transition-colors">Desktop</button>
+          <button type="button" id="emailMobBtn" onclick="setEmailPreviewWidth('mobile')" class="px-2.5 py-1.5 text-slate-600 hover:bg-slate-100 transition-colors">Phone</button>
+        </div>
+        <a id="tplDownloadBtn" href="#" class="hidden inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 transition-colors">
+          <%- include('../partials/icons', { icon: 'download', cls: 'w-3.5 h-3.5' }) %>
+          <span>Download</span>
+        </a>
+        <button type="button" onclick="closeTplPreview()" class="p-2 rounded-lg text-slate-500 hover:bg-slate-200 hover:text-slate-900 transition-colors" aria-label="Close preview">
+          <%- include('../partials/icons', { icon: 'close', cls: 'w-5 h-5' }) %>
+        </button>
+      </div>
+    </div>
+
+    <div class="flex-1 bg-slate-200/80 relative overflow-y-auto" id="tplPreviewStage">
+      <!-- Loading / Error indicator -->
+      <div id="tplPreviewStatus" class="hidden absolute inset-0 z-10 flex items-center justify-center p-6 text-center bg-slate-100/90">
+        <div class="max-w-sm space-y-2">
+          <div id="tplPreviewStatusText" class="text-sm font-medium text-slate-700">Loading preview…</div>
+          <div id="tplPreviewStatusSub" class="text-xs text-slate-500"></div>
+        </div>
+      </div>
+
+      <!-- Crisp multi-page PDF canvas stack -->
+      <div id="tplPdfCanvasWrap" class="hidden flex-col items-center gap-4 p-3 sm:p-6 min-h-full"></div>
+
+      <!-- Email srcdoc sandbox -->
+      <div id="tplEmailWrap" class="hidden justify-center p-2 sm:p-5 min-h-full">
+        <iframe id="tplEmailFrame" title="Email Preview" sandbox="" class="w-full min-h-[640px] h-full border border-slate-300 rounded-xl shadow-md bg-white transition-all duration-200"></iframe>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+  import * as pdfjsLib from '/static/pdfjs/pdf.min.mjs';
+  pdfjsLib.GlobalWorkerOptions.workerSrc = '/static/pdfjs/pdf.worker.min.mjs';
+  window.__pdfjsLib = pdfjsLib;
+</script>
+
+<script>
+  (function () {
+    const labelMap = {
+      quotation_pdf_template: document.getElementById('activeQuotationLabel'),
+      bill_pdf_template: document.getElementById('activeBillLabel'),
+      email_template: document.getElementById('activeEmailLabel'),
+    };
+
+    document.querySelectorAll('.tpl-card input[type="radio"]').forEach(function (input) {
+      input.addEventListener('change', function () {
+        const group = input.name;
+        document.querySelectorAll('.tpl-card[data-group="' + group + '"]').forEach(function (card) {
+          const isChecked = card.querySelector('input[type="radio"]').checked;
+          card.classList.toggle('is-selected', isChecked);
+          const badge = card.querySelector('.tpl-check');
+          if (badge) {
+            badge.classList.toggle('flex', isChecked);
+            badge.classList.toggle('hidden', !isChecked);
+          }
+          if (isChecked && labelMap[group]) {
+            labelMap[group].textContent = card.getAttribute('data-name') || '';
+          }
+        });
+      });
+    });
+
+    const modal = document.getElementById('tplPreviewModal');
+    const title = document.getElementById('tplPreviewTitle');
+    const variantSel = document.getElementById('tplPreviewVariant');
+    const downloadBtn = document.getElementById('tplDownloadBtn');
+    const emailWidthToggle = document.getElementById('tplEmailWidthToggle');
+    const statusBox = document.getElementById('tplPreviewStatus');
+    const statusText = document.getElementById('tplPreviewStatusText');
+    const statusSub = document.getElementById('tplPreviewStatusSub');
+    const pdfWrap = document.getElementById('tplPdfCanvasWrap');
+    const emailWrap = document.getElementById('tplEmailWrap');
+    const emailFrame = document.getElementById('tplEmailFrame');
+    const stage = document.getElementById('tplPreviewStage');
+    const deskBtn = document.getElementById('emailDeskBtn');
+    const mobBtn = document.getElementById('emailMobBtn');
+
+    let currentKind = '';
+    let currentTpl = '';
+    let renderToken = 0;
+
+    function showStatus(msg, sub) {
+      statusText.textContent = msg;
+      statusSub.textContent = sub || '';
+      statusBox.classList.remove('hidden');
+      statusBox.classList.add('flex');
+    }
+    function hideStatus() {
+      statusBox.classList.add('hidden');
+      statusBox.classList.remove('flex');
+    }
+
+    async function ensurePdfjs() {
+      if (window.__pdfjsLib) return window.__pdfjsLib;
+      for (let i = 0; i < 40; i++) {
+        await new Promise(function (r) { setTimeout(r, 50); });
+        if (window.__pdfjsLib) return window.__pdfjsLib;
+      }
+      throw new Error('PDF preview engine failed to load.');
+    }
+
+    async function renderPdfPreview(url, token) {
+      pdfWrap.innerHTML = '';
+      pdfWrap.classList.remove('hidden');
+      pdfWrap.classList.add('flex');
+      emailWrap.classList.add('hidden');
+      emailWrap.classList.remove('flex');
+      showStatus('Generating PDF preview…', 'Rendering exact A4 pages with your studio branding.');
+
+      try {
+        const pdfjsLib = await ensurePdfjs();
+        const res = await fetch(url, { credentials: 'same-origin' });
+        if (!res.ok) throw new Error('Server returned HTTP ' + res.status);
+        const bytes = await res.arrayBuffer();
+        if (token !== renderToken) return;
+
+        const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(bytes) }).promise;
+        if (token !== renderToken) return;
+
+        const stageWidth = Math.max(280, Math.min(760, stage.clientWidth - 40));
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+        for (let p = 1; p <= pdf.numPages; p++) {
+          const page = await pdf.getPage(p);
+          if (token !== renderToken) return;
+          const baseViewport = page.getViewport({ scale: 1 });
+          const cssScale = stageWidth / baseViewport.width;
+          const viewport = page.getViewport({ scale: cssScale * dpr });
+
+          const card = document.createElement('div');
+          card.className = 'bg-white shadow-lg rounded-sm overflow-hidden border border-slate-300';
+          card.style.width = Math.floor(baseViewport.width * cssScale) + 'px';
+
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.floor(viewport.width);
+          canvas.height = Math.floor(viewport.height);
+          canvas.style.width = '100%';
+          canvas.style.height = 'auto';
+          canvas.style.display = 'block';
+
+          card.appendChild(canvas);
+          if (pdf.numPages > 1) {
+            const label = document.createElement('div');
+            label.className = 'text-[10px] font-semibold uppercase tracking-wider text-slate-500 text-center py-1 bg-slate-50 border-t border-slate-200';
+            label.textContent = 'Page ' + p + ' of ' + pdf.numPages;
+            card.appendChild(label);
+          }
+          pdfWrap.appendChild(card);
+
+          const ctx = canvas.getContext('2d');
+          await page.render({ canvasContext: ctx, viewport: viewport }).promise;
+        }
+        hideStatus();
+      } catch (err) {
+        if (token !== renderToken) return;
+        showStatus('Could not render inline preview', (err && err.message) ? err.message + ' — click Download above to view the PDF.' : 'Click Download above to view the PDF.');
+      }
+    }
+
+    async function renderEmailPreview(url, token) {
+      pdfWrap.classList.add('hidden');
+      pdfWrap.classList.remove('flex');
+      pdfWrap.innerHTML = '';
+      emailWrap.classList.remove('hidden');
+      emailWrap.classList.add('flex');
+      showStatus('Loading email preview…', '');
+
+      try {
+        const res = await fetch(url, { credentials: 'same-origin' });
+        if (!res.ok) throw new Error('Server returned HTTP ' + res.status);
+        const html = await res.text();
+        if (token !== renderToken) return;
+        emailFrame.srcdoc = html;
+        hideStatus();
+      } catch (err) {
+        if (token !== renderToken) return;
+        showStatus('Could not load email preview', (err && err.message) || '');
+      }
+    }
+
+    window.setEmailPreviewWidth = function (mode) {
+      const isMob = mode === 'mobile';
+      emailFrame.style.maxWidth = isMob ? '390px' : '780px';
+      deskBtn.className = isMob
+        ? 'px-2.5 py-1.5 text-slate-600 hover:bg-slate-100 transition-colors'
+        : 'px-2.5 py-1.5 bg-slate-900 text-white transition-colors';
+      mobBtn.className = isMob
+        ? 'px-2.5 py-1.5 bg-slate-900 text-white transition-colors'
+        : 'px-2.5 py-1.5 text-slate-600 hover:bg-slate-100 transition-colors';
+    };
+
+    function loadCurrentPreview() {
+      const token = ++renderToken;
+      stage.scrollTop = 0;
+      const variant = variantSel.value;
+
+      if (currentKind === 'bill') {
+        const url = '/admin/templates/preview/bill/' + encodeURIComponent(currentTpl) + '?doc=' + encodeURIComponent(variant || 'bill');
+        downloadBtn.href = url + '&download=1';
+        downloadBtn.classList.remove('hidden');
+        emailWidthToggle.classList.add('hidden');
+        emailWidthToggle.classList.remove('flex');
+        renderPdfPreview(url, token);
+      } else if (currentKind === 'email') {
+        const url = '/admin/templates/preview/email/' + encodeURIComponent(currentTpl) + '?category=' + encodeURIComponent(variant || 'quotation');
+        downloadBtn.classList.add('hidden');
+        emailWidthToggle.classList.remove('hidden');
+        emailWidthToggle.classList.add('flex');
+        renderEmailPreview(url, token);
+      } else {
+        const url = '/admin/templates/preview/quotation/' + encodeURIComponent(currentTpl);
+        downloadBtn.href = url + '?download=1';
+        downloadBtn.classList.remove('hidden');
+        emailWidthToggle.classList.add('hidden');
+        emailWidthToggle.classList.remove('flex');
+        renderPdfPreview(url, token);
+      }
+    }
+
+    window.openTplPreview = function (kind, tplId, tplName) {
+      currentKind = kind;
+      currentTpl = tplId;
+      variantSel.innerHTML = '';
+
+      if (kind === 'bill') {
+        title.textContent = 'Billing PDF Preview — ' + tplName;
+        [
+          ['bill', 'Regular Bill'],
+          ['final', 'Final GST Invoice'],
+          ['receipt', 'Payment Receipt'],
+          ['reminder', 'Payment Reminder'],
+        ].forEach(function (pair) {
+          const opt = document.createElement('option');
+          opt.value = pair[0];
+          opt.textContent = pair[1];
+          variantSel.appendChild(opt);
+        });
+        variantSel.classList.remove('hidden');
+      } else if (kind === 'email') {
+        title.textContent = 'Email Design Preview — ' + tplName;
+        [
+          ['quotation', 'Quotation Email'],
+          ['bill', 'Invoice / Bill Email'],
+          ['receipt', 'Payment Receipt Email'],
+          ['reminder', 'Payment Reminder Email'],
+          ['project_file', 'Project File Email'],
+          ['test', 'Test Email'],
+        ].forEach(function (pair) {
+          const opt = document.createElement('option');
+          opt.value = pair[0];
+          opt.textContent = pair[1];
+          variantSel.appendChild(opt);
+        });
+        variantSel.classList.remove('hidden');
+        window.setEmailPreviewWidth('desktop');
+      } else {
+        title.textContent = 'Quotation PDF Preview — ' + tplName;
+        variantSel.classList.add('hidden');
+      }
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      document.body.style.overflow = 'hidden';
+      loadCurrentPreview();
+    };
+
+    window.updateTplPreviewVariant = loadCurrentPreview;
+
+    window.closeTplPreview = function () {
+      renderToken++;
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      pdfWrap.innerHTML = '';
+      emailFrame.srcdoc = '';
+      hideStatus();
+      document.body.style.overflow = '';
+    };
+
+    modal.addEventListener('click', function (e) {
+      if (e.target === modal) window.closeTplPreview();
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && !modal.classList.contains('hidden')) window.closeTplPreview();
+    });
+  })();
+</script>
+
+<%- include('../partials/footer') %>

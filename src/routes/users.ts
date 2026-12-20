@@ -1,0 +1,443 @@
+import { Router } from "express";
+import multer from "multer";
+import { db, nextClientId, nowIso } from "../store.js";
+import { addFlash, allowedImageFilename, fmtFilesize, logActivity, statusBadge } from "../helpers.js";
+import { adminOnly, getSession, hasModuleAccess, requireModule } from "../middleware.js";
+import { buildClientsDirectoryPdfBuffer } from "../pdf.js";
+import { buildUsersXlsxBuffer } from "../excel.js";
+import { buildQueryHref, paginate } from "../pagination.js";
+
+const router = Router();
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 12 * 1024 * 1024 } });
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+function digitsOnly(val: string): string {
+  return val.replace(/\D/g, "");
+}
+
+function validateClientFields(fields: Record<string, string>, file?: Express.Multer.File): Record<string, string> {
+  const errors: Record<string, string> = {};
+  if (!fields.first_name) {
+    errors.first_name = "First name is required.";
+  } else if (fields.first_name.length < 2) {
+    errors.first_name = "First name must be at least 2 characters.";
+  } else if (fields.first_name.length > 80) {
+    errors.first_name = "First name must be 80 characters or fewer.";
+  }
+
+  if (!fields.last_name) {
+    errors.last_name = "Last name is required.";
+  } else if (fields.last_name.length < 2) {
+    errors.last_name = "Last name must be at least 2 characters.";
+  } else if (fields.last_name.length > 80) {
+    errors.last_name = "Last name must be 80 characters or fewer.";
+  }
+
+  const mobileDigits = digitsOnly(fields.mobile);
+  if (!fields.mobile) {
+    errors.mobile = "Primary mobile number is required.";
+  } else if (mobileDigits.length < 10 || mobileDigits.length > 15) {
+    errors.mobile = "Enter a valid mobile number (10 to 15 digits).";
+  }
+
+  if (fields.alt_mobile) {
+    const altDigits = digitsOnly(fields.alt_mobile);
+    if (altDigits.length < 10 || altDigits.length > 15) {
+      errors.alt_mobile = "Alternate number must be 10 to 15 digits.";
+    }
+  }
+
+  if (fields.email && !EMAIL_RE.test(fields.email)) {
+    errors.email = "Enter a valid email address (e.g. name@domain.com).";
+  }
+
+  if (file) {
+    if (!allowedImageFilename(file.originalname)) {
+      errors.dimensions_photo = "Upload a valid image file (PNG, JPG, JPEG, WEBP, GIF, BMP).";
+    } else if (file.size > 10 * 1024 * 1024) {
+      errors.dimensions_photo = "Image must be 10 MB or smaller.";
+    }
+  }
+  return errors;
+}
+
+function userStats(userId: string) {
+  let quoteCount = 0;
+  for (const q of db.quotations.values()) {
+    if (q.user_id === userId) quoteCount++;
+  }
+  let projectCount = 0;
+  let activeProjectCount = 0;
+  for (const p of db.projects.values()) {
+    if (p.user_id === userId) {
+      projectCount++;
+      if (["planning", "design", "approval", "execution"].includes(p.status)) {
+        activeProjectCount++;
+      }
+    }
+  }
+  let totalBilled = 0;
+  let totalPaid = 0;
+  for (const b of db.bills.values()) {
+    if (b.user_id === userId && b.status !== "cancelled") {
+      totalBilled += b.total_amount;
+      totalPaid += b.amount_paid;
+    }
+  }
+  return {
+    quote_count: quoteCount,
+    project_count: projectCount,
+    active_project_count: activeProjectCount,
+    total_billed: totalBilled,
+    total_paid: totalPaid,
+    outstanding: totalBilled - totalPaid,
+  };
+}
+
+router.get("/", requireModule("clients", "read"), (req, res) => {
+  const searchQ = String(req.query.q || "").trim();
+  const filterMode = String(req.query.filter || "");
+  const projectTypeFilter = String(req.query.project_type || "").trim();
+  const sortMode = String(req.query.sort || "newest");
+  const qLower = searchQ.toLowerCase();
+
+  const allEnriched = Array.from(db.users.values()).map((u) => ({
+    ...u,
+    ...userStats(u.user_id),
+    initials: `${(u.first_name || "")[0] || ""}${(u.last_name || "")[0] || ""}`.toUpperCase() || "CL",
+  }));
+
+  const projectTypes = Array.from(
+    new Set(allEnriched.map((u) => (u.project_type || "").trim()).filter(Boolean))
+  ).sort((a, b) => a.localeCompare(b));
+
+  const kpis = {
+    total: allEnriched.length,
+    with_active_projects: allEnriched.filter((u) => u.active_project_count > 0).length,
+    with_dues: allEnriched.filter((u) => u.outstanding > 0.01).length,
+    total_outstanding: allEnriched.reduce((s, u) => s + Math.max(0, u.outstanding), 0),
+  };
+
+  let filtered = [...allEnriched];
+  if (filterMode === "active_projects") {
+    filtered = filtered.filter((u) => u.active_project_count > 0);
+  } else if (filterMode === "with_dues") {
+    filtered = filtered.filter((u) => u.outstanding > 0.01);
+  } else if (filterMode === "no_projects") {
+    filtered = filtered.filter((u) => u.project_count === 0);
+  }
+  if (projectTypeFilter) {
+    filtered = filtered.filter((u) => (u.project_type || "").trim() === projectTypeFilter);
+  }
+  if (qLower) {
+    filtered = filtered.filter((u) =>
+      `${u.first_name} ${u.last_name} ${u.user_id} ${u.mobile || ""} ${u.email || ""} ${u.site_location || ""} ${u.project_type || ""}`
+        .toLowerCase()
+        .includes(qLower)
+    );
+  }
+
+  if (sortMode === "name") {
+    filtered.sort((a, b) => `${a.first_name} ${a.last_name}`.localeCompare(`${b.first_name} ${b.last_name}`));
+  } else if (sortMode === "outstanding") {
+    filtered.sort((a, b) => b.outstanding - a.outstanding || b.created_at.localeCompare(a.created_at));
+  } else if (sortMode === "projects") {
+    filtered.sort((a, b) => b.project_count - a.project_count || b.created_at.localeCompare(a.created_at));
+  } else if (sortMode === "oldest") {
+    filtered.sort((a, b) => a.created_at.localeCompare(b.created_at));
+  } else {
+    filtered.sort((a, b) => b.created_at.localeCompare(a.created_at));
+  }
+
+  const pagination = paginate(filtered, req.query.page, req.query.per_page, 12);
+  const queryParams = {
+    q: searchQ,
+    filter: filterMode,
+    project_type: projectTypeFilter,
+    sort: sortMode !== "newest" ? sortMode : "",
+    per_page: pagination.per_page,
+  };
+
+  const sess = getSession(req);
+  const formState = sess.clientFormState?.mode === "create" ? sess.clientFormState : null;
+  if (formState) delete sess.clientFormState;
+
+  res.render("users/list", {
+    active_tab: "users",
+    users_list: pagination.items,
+    pagination,
+    query_params: queryParams,
+    page_href: (overrides: Record<string, string | number | null | undefined>) =>
+      buildQueryHref("/users", queryParams, overrides),
+    kpis,
+    project_types: projectTypes,
+    search_q: searchQ,
+    filter_mode: filterMode,
+    project_type_filter: projectTypeFilter,
+    sort_mode: sortMode,
+    form_state: formState,
+  });
+});
+
+router.get("/api/search", (req, res) => {
+  const canPick =
+    hasModuleAccess(req, "clients", "read") ||
+    hasModuleAccess(req, "quotations", "write") ||
+    hasModuleAccess(req, "bills", "write");
+  if (!canPick) {
+    return res.status(403).json({ error: "Access denied." });
+  }
+  const q = String(req.query.q || "").trim().toLowerCase();
+  const limit = Math.min(Number(req.query.limit || 20) || 20, 50);
+  let rows = Array.from(db.users.values()).sort((a, b) => b.created_at.localeCompare(a.created_at));
+  if (q) {
+    rows = rows.filter((u) =>
+      `${u.first_name} ${u.last_name} ${u.user_id} ${u.mobile || ""} ${u.email || ""}`.toLowerCase().includes(q)
+    );
+  }
+  const results = rows.slice(0, limit).map((r) => ({
+    user_id: r.user_id,
+    label: `${r.first_name} ${r.last_name}`,
+    sublabel: `${r.user_id} · ${r.mobile || ""}${r.project_type ? ` · ${r.project_type}` : ""}`,
+  }));
+  res.json(results);
+});
+
+router.get("/export.xlsx", adminOnly, async (_req, res) => {
+  const rows = Array.from(db.users.values())
+    .sort((a, b) => b.created_at.localeCompare(a.created_at))
+    .map((u) => ({ ...u, ...userStats(u.user_id) }));
+  const buf = await buildUsersXlsxBuffer(rows);
+  res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+  res.setHeader("Content-Disposition", 'attachment; filename="archspace_clients.xlsx"');
+  res.send(buf);
+});
+
+router.get("/export.pdf", adminOnly, async (req, res) => {
+  const rows = Array.from(db.users.values())
+    .sort((a, b) => b.created_at.localeCompare(a.created_at))
+    .map((u) => ({ ...u, ...userStats(u.user_id) }));
+  const buf = await buildClientsDirectoryPdfBuffer(rows);
+  const disp = req.query.download === "1" ? "attachment" : "inline";
+  res.setHeader("Content-Type", "application/pdf");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Content-Disposition", `${disp}; filename="archspace_clients.pdf"`);
+  res.send(buf);
+});
+
+router.post("/save", requireModule("clients", "write"), upload.single("dimensions_photo"), (req, res) => {
+  const actionType = String(req.body.action_type || "create") === "update" ? "update" : "create";
+  const uidInput = String(req.body.user_id || "").trim();
+  const now = nowIso();
+  const fields = {
+    first_name: String(req.body.first_name || "").trim(),
+    last_name: String(req.body.last_name || "").trim(),
+    email: String(req.body.email || "").trim(),
+    mobile: String(req.body.mobile || "").trim(),
+    alt_mobile: String(req.body.alt_mobile || "").trim(),
+    address: String(req.body.address || "").trim(),
+    project_type: String(req.body.project_type || "").trim(),
+    site_location: String(req.body.site_location || "").trim(),
+    site_area: String(req.body.site_area || "").trim(),
+    site_direction: String(req.body.site_direction || "").trim(),
+    notes: String(req.body.notes || "").trim(),
+  };
+
+  const errors = validateClientFields(fields, req.file);
+  if (Object.keys(errors).length > 0) {
+    const sess = getSession(req);
+    sess.clientFormState = {
+      mode: actionType,
+      user_id: uidInput || undefined,
+      values: fields,
+      errors,
+    };
+    const firstMsg = Object.values(errors)[0];
+    addFlash(req, "error", `Please fix the highlighted fields: ${firstMsg}`);
+    return req.session.save(() =>
+      res.redirect(actionType === "update" && uidInput ? `/users/${uidInput}` : "/users")
+    );
+  }
+
+  // Warn (non-blocking) if another client shares the exact same mobile digits
+  const newMobileDigits = digitsOnly(fields.mobile).slice(-10);
+  const dupClient = Array.from(db.users.values()).find(
+    (u) =>
+      u.user_id !== uidInput &&
+      newMobileDigits.length === 10 &&
+      digitsOnly(u.mobile || "").slice(-10) === newMobileDigits
+  );
+
+  if (actionType === "update") {
+    const existing = db.users.get(uidInput);
+    if (!existing) {
+      addFlash(req, "error", "Client not found.");
+      return res.redirect("/users");
+    }
+
+    let photoPath = existing.site_photo_path;
+    if (req.file) {
+      const blobKey = `user_photo:${uidInput}`;
+      db.uploadedBlobs.set(blobKey, {
+        buffer: req.file.buffer,
+        mimetype: req.file.mimetype,
+        originalname: req.file.originalname,
+      });
+      photoPath = blobKey;
+    }
+
+    Object.assign(existing, fields, { site_photo_path: photoPath, updated_at: now });
+    logActivity(req, "update", "client", uidInput, `Updated client ${fields.first_name} ${fields.last_name}.`);
+    if (dupClient) {
+      addFlash(req, "warning", `Note: Mobile number matches existing client ${dupClient.first_name} ${dupClient.last_name} (${dupClient.user_id}).`);
+    }
+    addFlash(req, "success", "Client details updated.");
+    return res.redirect(`/users/${uidInput}`);
+  }
+
+  const uid = nextClientId(fields.mobile);
+  let photoPath: string | null = null;
+  if (req.file) {
+    const blobKey = `user_photo:${uid}`;
+    db.uploadedBlobs.set(blobKey, {
+      buffer: req.file.buffer,
+      mimetype: req.file.mimetype,
+      originalname: req.file.originalname,
+    });
+    photoPath = blobKey;
+  }
+
+  db.users.set(uid, {
+    user_id: uid,
+    ...fields,
+    site_photo_path: photoPath,
+    created_at: now,
+    updated_at: now,
+  });
+
+  logActivity(req, "create", "client", uid, `Added new client ${fields.first_name} ${fields.last_name}.`);
+  if (dupClient) {
+    addFlash(req, "warning", `Note: Mobile number also exists on ${dupClient.first_name} ${dupClient.last_name} (${dupClient.user_id}).`);
+  }
+  addFlash(req, "success", `New client ${uid} added successfully.`);
+  return res.redirect(`/users/${uid}`);
+});
+
+router.get("/api/:uid", (req, res) => {
+  const canPick =
+    hasModuleAccess(req, "clients", "read") ||
+    hasModuleAccess(req, "quotations", "write") ||
+    hasModuleAccess(req, "bills", "write");
+  if (!canPick) {
+    return res.status(403).json({ error: "Access denied." });
+  }
+  const u = db.users.get(req.params.uid);
+  if (u) return res.json(u);
+  return res.status(404).json({ error: "User not found" });
+});
+
+router.get("/:uid/photo", requireModule("clients", "read"), (req, res) => {
+  const u = db.users.get(String(req.params.uid));
+  if (u && u.site_photo_path) {
+    const blob = db.uploadedBlobs.get(u.site_photo_path);
+    if (blob) {
+      res.setHeader("Content-Type", blob.mimetype);
+      return res.send(blob.buffer);
+    }
+  }
+  return res.status(404).send("No photo uploaded");
+});
+
+router.post("/:uid/delete", adminOnly, (req, res) => {
+  const uid = String(req.params.uid);
+  const hasProjects = Array.from(db.projects.values()).some((p) => p.user_id === uid);
+  const hasBills = Array.from(db.bills.values()).some((b) => b.user_id === uid);
+  if (hasProjects || hasBills) {
+    addFlash(req, "error", "Cannot delete a client with existing projects or bills. Archive instead.");
+    return res.redirect(`/users/${uid}`);
+  }
+  db.users.delete(uid);
+  logActivity(req, "delete", "client", uid, "Deleted client.");
+  addFlash(req, "success", "Client deleted. Their files on disk were left in place in case you need them back.");
+  return res.redirect("/users");
+});
+
+router.get("/:uid", requireModule("clients", "read"), (req, res) => {
+  const uid = String(req.params.uid);
+  const user = db.users.get(uid);
+  if (!user) {
+    addFlash(req, "error", "Client not found.");
+    return res.redirect("/users");
+  }
+
+  const quotes = Array.from(db.quotations.values())
+    .filter((q) => q.user_id === uid)
+    .sort((a, b) => b.created_at.localeCompare(a.created_at))
+    .map((q) => ({ ...q, badge: statusBadge("quote", q.status) }));
+
+  const projects = Array.from(db.projects.values())
+    .filter((p) => p.user_id === uid)
+    .sort((a, b) => b.created_at.localeCompare(a.created_at))
+    .map((p) => ({ ...p, badge: statusBadge("project", p.status) }));
+
+  const bills = Array.from(db.bills.values())
+    .filter((b) => b.user_id === uid)
+    .sort((a, b) => b.created_at.localeCompare(a.created_at))
+    .map((b) => ({
+      ...b,
+      badge: statusBadge("bill", b.status),
+      balance: b.total_amount - b.amount_paid,
+    }));
+
+  const drawingsByProject: Array<{
+    project_id: string;
+    title: string;
+    status: string;
+    by_category: Record<string, Array<Record<string, unknown>>>;
+  }> = [];
+
+  for (const p of projects) {
+    const pFiles = db.projectFiles
+      .filter((f) => f.project_id === p.project_id)
+      .sort((a, b) => a.category.localeCompare(b.category) || b.uploaded_at.localeCompare(a.uploaded_at));
+    if (!pFiles.length) continue;
+    const byCat: Record<string, Array<Record<string, unknown>>> = {};
+    for (const f of pFiles) {
+      if (!byCat[f.category]) byCat[f.category] = [];
+      byCat[f.category].push({ ...f, size_label: fmtFilesize(f.file_size) });
+    }
+    drawingsByProject.push({
+      project_id: p.project_id,
+      title: p.title,
+      status: p.status,
+      by_category: byCat,
+    });
+  }
+
+  const totalBilled = bills.filter((b) => b.status !== "cancelled").reduce((s, b) => s + b.total_amount, 0);
+  const totalPaid = bills.filter((b) => b.status !== "cancelled").reduce((s, b) => s + b.amount_paid, 0);
+
+  const sess = getSession(req);
+  const formState =
+    sess.clientFormState?.mode === "update" && sess.clientFormState.user_id === uid
+      ? sess.clientFormState
+      : null;
+  if (formState) delete sess.clientFormState;
+
+  res.render("users/detail", {
+    active_tab: "users",
+    user,
+    quotes,
+    projects,
+    bills,
+    total_billed: totalBilled,
+    total_paid: totalPaid,
+    outstanding: totalBilled - totalPaid,
+    drawings_by_project: drawingsByProject,
+    form_state: formState,
+  });
+});
+
+export default router;
+

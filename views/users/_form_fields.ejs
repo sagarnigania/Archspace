@@ -1,0 +1,225 @@
+<%
+const _fs = (typeof form_state !== 'undefined' && form_state) ? form_state : null;
+const _vals = (_fs && _fs.values) ? _fs.values : ((typeof client !== 'undefined' && client) ? client : {});
+const _errs = (_fs && _fs.errors) ? _fs.errors : {};
+const _prefix = (typeof form_prefix !== 'undefined' && form_prefix) ? form_prefix : 'cf';
+const _isEdit = (typeof is_edit !== 'undefined' && is_edit);
+const _existingPhoto = (_isEdit && typeof client !== 'undefined' && client && client.site_photo_path) ? `/users/${client.user_id}/photo` : '';
+function fieldErr(k) { return _errs[k] || ''; }
+function inputCls(k) {
+  return fieldErr(k)
+    ? 'w-full px-3 py-2 border border-red-400 bg-red-50/40 rounded-lg text-sm focus:ring-red-200 focus:border-red-500'
+    : 'w-full px-3 py-2 border rounded-lg text-sm';
+}
+%>
+
+<div class="space-y-5">
+  <!-- Section 1: Contact Information -->
+  <div class="space-y-3.5">
+    <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Contact Information</p>
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+      <div>
+        <label for="<%= _prefix %>_first_name" class="font-semibold text-slate-700 block mb-1">First Name <span class="text-red-500">*</span></label>
+        <input id="<%= _prefix %>_first_name" type="text" name="first_name" value="<%= _vals.first_name || '' %>" autocomplete="given-name" maxlength="80" placeholder="e.g. Rajesh" class="<%= inputCls('first_name') %>">
+        <p data-err-for="first_name" class="text-[11px] text-red-600 mt-1 <%= fieldErr('first_name') ? '' : 'hidden' %>"><%= fieldErr('first_name') %></p>
+      </div>
+      <div>
+        <label for="<%= _prefix %>_last_name" class="font-semibold text-slate-700 block mb-1">Last Name <span class="text-red-500">*</span></label>
+        <input id="<%= _prefix %>_last_name" type="text" name="last_name" value="<%= _vals.last_name || '' %>" autocomplete="family-name" maxlength="80" placeholder="e.g. Mehta" class="<%= inputCls('last_name') %>">
+        <p data-err-for="last_name" class="text-[11px] text-red-600 mt-1 <%= fieldErr('last_name') ? '' : 'hidden' %>"><%= fieldErr('last_name') %></p>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+      <div>
+        <label for="<%= _prefix %>_mobile" class="font-semibold text-slate-700 block mb-1">Primary Mobile <span class="text-red-500">*</span></label>
+        <input id="<%= _prefix %>_mobile" type="tel" name="mobile" value="<%= _vals.mobile || '' %>" inputmode="tel" placeholder="+91 98765 43210" class="<%= inputCls('mobile') %>">
+        <p class="text-[10.5px] text-slate-400 mt-0.5">10 to 15 digits (country code optional)</p>
+        <p data-err-for="mobile" class="text-[11px] text-red-600 mt-0.5 <%= fieldErr('mobile') ? '' : 'hidden' %>"><%= fieldErr('mobile') %></p>
+      </div>
+      <div>
+        <label for="<%= _prefix %>_alt_mobile" class="font-semibold text-slate-700 block mb-1">Alternate Mobile</label>
+        <input id="<%= _prefix %>_alt_mobile" type="tel" name="alt_mobile" value="<%= _vals.alt_mobile || '' %>" inputmode="tel" placeholder="Optional backup number" class="<%= inputCls('alt_mobile') %>">
+        <p data-err-for="alt_mobile" class="text-[11px] text-red-600 mt-1 <%= fieldErr('alt_mobile') ? '' : 'hidden' %>"><%= fieldErr('alt_mobile') %></p>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+      <div>
+        <label for="<%= _prefix %>_email" class="font-semibold text-slate-700 block mb-1">Email Address</label>
+        <input id="<%= _prefix %>_email" type="email" name="email" value="<%= _vals.email || '' %>" autocomplete="email" placeholder="client@example.com" class="<%= inputCls('email') %>">
+        <p data-err-for="email" class="text-[11px] text-red-600 mt-1 <%= fieldErr('email') ? '' : 'hidden' %>"><%= fieldErr('email') %></p>
+      </div>
+      <div>
+        <label for="<%= _prefix %>_address" class="font-semibold text-slate-700 block mb-1">Mailing Address</label>
+        <input id="<%= _prefix %>_address" type="text" name="address" value="<%= _vals.address || '' %>" autocomplete="street-address" placeholder="Street, area, city" class="<%= inputCls('address') %>">
+      </div>
+    </div>
+  </div>
+
+  <!-- Section 2: Site & Project Details -->
+  <div class="border-t border-slate-200 pt-4 space-y-3.5">
+    <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Site &amp; Project Details</p>
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+      <div>
+        <label for="<%= _prefix %>_project_type" class="font-semibold text-slate-700 block mb-1">Project Type</label>
+        <input id="<%= _prefix %>_project_type" type="text" name="project_type" value="<%= _vals.project_type || '' %>" list="<%= _prefix %>_project_type_list" placeholder="e.g. Residential Villa" class="<%= inputCls('project_type') %>">
+        <datalist id="<%= _prefix %>_project_type_list">
+          <option value="Residential Villa">
+          <option value="Apartment Interior">
+          <option value="Commercial Office">
+          <option value="Retail Showroom">
+          <option value="Renovation & Remodel">
+          <option value="Farmhouse">
+          <option value="Hospitality / Cafe">
+        </datalist>
+      </div>
+      <div>
+        <label for="<%= _prefix %>_site_area" class="font-semibold text-slate-700 block mb-1">Site Footprint Area</label>
+        <input id="<%= _prefix %>_site_area" type="text" name="site_area" value="<%= _vals.site_area || '' %>" placeholder="e.g. 2,400 sq.ft" class="<%= inputCls('site_area') %>">
+      </div>
+    </div>
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+      <div>
+        <label for="<%= _prefix %>_site_location" class="font-semibold text-slate-700 block mb-1">Site Location</label>
+        <input id="<%= _prefix %>_site_location" type="text" name="site_location" value="<%= _vals.site_location || '' %>" placeholder="Plot / sector / city" class="<%= inputCls('site_location') %>">
+      </div>
+      <div>
+        <label for="<%= _prefix %>_site_direction" class="font-semibold text-slate-700 block mb-1">Site Facing / Direction</label>
+        <input id="<%= _prefix %>_site_direction" type="text" name="site_direction" value="<%= _vals.site_direction || '' %>" list="<%= _prefix %>_direction_list" placeholder="e.g. North-East Facing" class="<%= inputCls('site_direction') %>">
+        <datalist id="<%= _prefix %>_direction_list">
+          <option value="East Facing">
+          <option value="West Facing">
+          <option value="North Facing">
+          <option value="South Facing">
+          <option value="North-East Facing">
+          <option value="North-West Facing">
+          <option value="South-East Facing">
+          <option value="South-West Facing">
+        </datalist>
+      </div>
+    </div>
+  </div>
+
+  <!-- Section 3: Notes & Photo -->
+  <div class="border-t border-slate-200 pt-4 space-y-3.5">
+    <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Notes &amp; Site Reference</p>
+    <div>
+      <label for="<%= _prefix %>_notes" class="font-semibold text-slate-700 block mb-1">Requirements / Notes</label>
+      <textarea id="<%= _prefix %>_notes" name="notes" rows="3" placeholder="Client style preferences, Vaastu notes, timeline expectations..." class="w-full px-3 py-2 border rounded-lg text-sm"><%= _vals.notes || '' %></textarea>
+    </div>
+    <div>
+      <label for="<%= _prefix %>_photo" class="font-semibold text-slate-700 block mb-1"><%= _isEdit ? 'Replace Site Dimensions / Blueprint Photo' : 'Site Dimensions / Blueprint Photo' %></label>
+      <div class="flex flex-col sm:flex-row sm:items-center gap-3 p-3 rounded-xl border border-dashed border-slate-300 bg-slate-50/70">
+        <img id="<%= _prefix %>_photo_preview" src="<%= _existingPhoto %>" alt="Preview" class="<%= _existingPhoto ? '' : 'hidden' %> w-20 h-20 rounded-lg object-cover border border-slate-200 shrink-0">
+        <div class="flex-1 min-w-0">
+          <input id="<%= _prefix %>_photo" type="file" name="dimensions_photo" accept="image/png,image/jpeg,image/webp,image/gif,image/bmp" class="block w-full text-slate-500 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-white file:border file:border-slate-200 file:font-semibold file:text-slate-700 text-xs">
+          <p class="text-[10.5px] text-slate-400 mt-1">PNG, JPG, WEBP, GIF, or BMP up to 10 MB.</p>
+          <p data-err-for="dimensions_photo" class="text-[11px] text-red-600 mt-1 <%= fieldErr('dimensions_photo') ? '' : 'hidden' %>"><%= fieldErr('dimensions_photo') %></p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  var prefix = '<%= _prefix %>';
+  var formEl = document.getElementById(prefix + '_first_name');
+  if (!formEl) return;
+  var form = formEl.closest('form');
+  if (!form || form.dataset.clientValidated === '1') return;
+  form.dataset.clientValidated = '1';
+
+  var emailRe = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+  var allowedExt = /\.(png|jpe?g|webp|gif|bmp)$/i;
+
+  function setErr(name, msg) {
+    var input = form.querySelector('[name="' + name + '"]');
+    var p = form.querySelector('[data-err-for="' + name + '"]');
+    if (input) {
+      input.classList.toggle('border-red-400', Boolean(msg));
+      input.classList.toggle('bg-red-50/40', Boolean(msg));
+    }
+    if (p) {
+      p.textContent = msg || '';
+      p.classList.toggle('hidden', !msg);
+    }
+  }
+
+  function validateField(name) {
+    var input = form.querySelector('[name="' + name + '"]');
+    if (!input) return '';
+    var val = String(input.value || '').trim();
+    var digits = val.replace(/\D/g, '');
+    if (name === 'first_name') {
+      if (!val) return 'First name is required.';
+      if (val.length < 2) return 'First name must be at least 2 characters.';
+      if (val.length > 80) return 'First name must be 80 characters or fewer.';
+    } else if (name === 'last_name') {
+      if (!val) return 'Last name is required.';
+      if (val.length < 2) return 'Last name must be at least 2 characters.';
+      if (val.length > 80) return 'Last name must be 80 characters or fewer.';
+    } else if (name === 'mobile') {
+      if (!val) return 'Primary mobile number is required.';
+      if (digits.length < 10 || digits.length > 15) return 'Enter a valid mobile number (10 to 15 digits).';
+    } else if (name === 'alt_mobile') {
+      if (val && (digits.length < 10 || digits.length > 15)) return 'Alternate number must be 10 to 15 digits.';
+    } else if (name === 'email') {
+      if (val && !emailRe.test(val)) return 'Enter a valid email address (e.g. name@domain.com).';
+    } else if (name === 'dimensions_photo') {
+      var file = input.files && input.files[0];
+      if (file) {
+        if (!allowedExt.test(file.name || '')) return 'Upload a valid image (PNG, JPG, JPEG, WEBP, GIF, BMP).';
+        if (file.size > 10 * 1024 * 1024) return 'Image must be 10 MB or smaller.';
+      }
+    }
+    return '';
+  }
+
+  var fields = ['first_name', 'last_name', 'mobile', 'alt_mobile', 'email', 'dimensions_photo'];
+  fields.forEach(function(name) {
+    var input = form.querySelector('[name="' + name + '"]');
+    if (!input) return;
+    input.addEventListener(name === 'dimensions_photo' ? 'change' : 'blur', function() {
+      setErr(name, validateField(name));
+    });
+    if (name !== 'dimensions_photo') {
+      input.addEventListener('input', function() {
+        var p = form.querySelector('[data-err-for="' + name + '"]');
+        if (p && !p.classList.contains('hidden')) setErr(name, validateField(name));
+      });
+    }
+  });
+
+  var photoInput = document.getElementById(prefix + '_photo');
+  var previewImg = document.getElementById(prefix + '_photo_preview');
+  if (photoInput && previewImg) {
+    photoInput.addEventListener('change', function() {
+      var file = photoInput.files && photoInput.files[0];
+      if (file && allowedExt.test(file.name || '') && file.size <= 10 * 1024 * 1024) {
+        var reader = new FileReader();
+        reader.onload = function(ev) {
+          previewImg.src = ev.target.result;
+          previewImg.classList.remove('hidden');
+        };
+        reader.readAsDataURL(file);
+      }
+    });
+  }
+
+  form.addEventListener('submit', function(e) {
+    var firstBad = null;
+    fields.forEach(function(name) {
+      var msg = validateField(name);
+      setErr(name, msg);
+      if (msg && !firstBad) firstBad = form.querySelector('[name="' + name + '"]');
+    });
+    if (firstBad) {
+      e.preventDefault();
+      firstBad.focus();
+      if (window.asToast) window.asToast('Please fix the highlighted client fields.', 'error');
+    }
+  });
+})();
+</script>

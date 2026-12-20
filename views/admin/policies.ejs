@@ -1,0 +1,125 @@
+<% const extraHeadHtml = `
+<link href="/static/css/quill.snow.css" rel="stylesheet">
+<script src="/static/js/quill.js"></script>
+<style>
+  .ql-editor { min-height: 140px; font-size: 13px; font-family: 'Instrument Sans', system-ui, sans-serif; }
+  .ql-toolbar.ql-snow { border-radius: 10px 10px 0 0; background: #F8F9FB; border-color: #CBD2DF; }
+  .ql-container.ql-snow { border-radius: 0 0 10px 10px; border-color: #CBD2DF; }
+</style>
+`; %>
+<%- include('../partials/header', { pageTitle: 'Policies & Specifications · Settings', extraHead: extraHeadHtml }) %>
+
+<h1 class="font-display text-2xl font-bold text-slate-900 mb-4">Settings</h1>
+<%- include('../partials/admin_subnav') %>
+
+<form id="policies-form" action="/admin/policies" method="POST" class="space-y-6">
+
+  <section class="as-card p-5 sm:p-6">
+    <h2 class="text-sm font-bold text-slate-900 border-b border-slate-200 pb-3 mb-4">Defaults &amp; Policies</h2>
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs mb-5">
+      <div><label class="font-semibold text-slate-600 block mb-1">Default GST Rate (%)</label><input type="number" step="0.01" name="gst_rate" value="<%= config.gst_rate || '' %>" class="w-full px-3 py-2 border rounded-lg text-sm"></div>
+      <div><label class="font-semibold text-slate-600 block mb-1">Quotation Validity (days)</label><input type="number" name="validity_days" value="<%= config.validity_days || '7' %>" class="w-full px-3 py-2 border rounded-lg text-sm"></div>
+      <div><label class="font-semibold text-slate-600 block mb-1">Bill Due Period (days)</label><input type="number" name="bill_due_days" value="<%= config.bill_due_days || '15' %>" class="w-full px-3 py-2 border rounded-lg text-sm"></div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+      <div>
+        <label class="font-semibold text-slate-700 text-xs block mb-1.5">Quotation Terms &amp; Conditions</label>
+        <div id="terms_editor"></div>
+        <input type="hidden" name="terms_conditions" id="terms_conditions_input">
+        <p class="text-[11px] text-slate-400 mt-1.5">Formatting renders directly on generated PDFs.</p>
+      </div>
+      <div>
+        <label class="font-semibold text-slate-700 text-xs block mb-1.5">Bill Terms &amp; Conditions</label>
+        <div id="bill_terms_editor"></div>
+        <input type="hidden" name="bill_terms_conditions" id="bill_terms_conditions_input">
+        <p class="text-[11px] text-slate-400 mt-1.5">Formatting renders directly on generated PDFs.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="as-card p-5 sm:p-6">
+    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3 mb-3">
+      <div>
+        <h2 class="text-sm font-bold text-slate-900">Default Project Specification Rows</h2>
+        <p class="text-xs text-slate-500 mt-0.5">Pre-filled onto every new quotation.</p>
+      </div>
+      <button type="button" onclick="addSpecRow()" class="as-btn-secondary">
+        <%- include('../partials/icons', { icon: 'plus', cls: 'w-4 h-4' }) %>
+        <span>Add Row</span>
+      </button>
+    </div>
+    <div id="spec-wrapper" class="space-y-2.5">
+      <% specs_list.forEach(function(spec) { %>
+      <div class="flex flex-col sm:flex-row gap-2 sm:items-center spec-row bg-slate-50 sm:bg-transparent p-3 sm:p-0 rounded-lg border border-slate-200 sm:border-0">
+        <input type="text" name="spec_label[]" value="<%= spec[0] %>" placeholder="Label" class="sm:w-1/2 px-3 py-2 border rounded-lg text-sm">
+        <input type="text" name="spec_value[]" value="<%= spec[1] %>" placeholder="Value" class="sm:w-1/2 px-3 py-2 border rounded-lg text-sm">
+        <button type="button" onclick="this.closest('.spec-row').remove()" class="as-btn-danger-ghost self-end sm:self-auto" aria-label="Remove row"><%- include('../partials/icons', { icon: 'trash', cls: 'w-4 h-4' }) %></button>
+      </div>
+      <% }); %>
+    </div>
+  </section>
+
+  <section class="as-card p-5 sm:p-6">
+    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3 mb-3">
+      <div>
+        <h2 class="text-sm font-bold text-slate-900">Default Pricing Line Items</h2>
+        <p class="text-xs text-slate-500 mt-0.5">Pre-filled onto every new quotation's pricing breakdown.</p>
+      </div>
+      <button type="button" onclick="addPriceRow()" class="as-btn-secondary">
+        <%- include('../partials/icons', { icon: 'plus', cls: 'w-4 h-4' }) %>
+        <span>Add Row</span>
+      </button>
+    </div>
+    <div id="price-wrapper" class="space-y-2.5">
+      <% pricing_list.forEach(function(item) { %>
+      <div class="flex flex-col sm:flex-row gap-2 sm:items-center price-row bg-slate-50 sm:bg-transparent p-3 sm:p-0 rounded-lg border border-slate-200 sm:border-0">
+        <input type="text" name="price_desc[]" value="<%= item[0] %>" placeholder="Description" class="flex-1 px-3 py-2 border rounded-lg text-sm">
+        <div class="flex items-center gap-2">
+          <input type="text" name="price_amount[]" value="<%= item[1] %>" placeholder="Amount" class="flex-1 sm:w-36 px-3 py-2 border rounded-lg text-sm font-mono">
+          <button type="button" onclick="this.closest('.price-row').remove()" class="as-btn-danger-ghost shrink-0" aria-label="Remove row"><%- include('../partials/icons', { icon: 'trash', cls: 'w-4 h-4' }) %></button>
+        </div>
+      </div>
+      <% }); %>
+    </div>
+  </section>
+
+  <button type="submit" class="as-btn-primary w-full sm:w-auto sm:px-8 py-3">Save Policies &amp; Specifications</button>
+</form>
+
+<script>
+  const toolbarOptions = [['bold', 'italic', 'underline'], [{ list: 'ordered' }, { list: 'bullet' }], ['clean']];
+
+  const termsQuill = new Quill('#terms_editor', { theme: 'snow', modules: { toolbar: toolbarOptions } });
+  termsQuill.root.innerHTML = <%- JSON.stringify(config.terms_conditions || '') %>;
+
+  const billTermsQuill = new Quill('#bill_terms_editor', { theme: 'snow', modules: { toolbar: toolbarOptions } });
+  billTermsQuill.root.innerHTML = <%- JSON.stringify(config.bill_terms_conditions || '') %>;
+
+  document.getElementById('policies-form').addEventListener('submit', function () {
+    document.getElementById('terms_conditions_input').value = termsQuill.root.innerHTML;
+    document.getElementById('bill_terms_conditions_input').value = billTermsQuill.root.innerHTML;
+  });
+
+  function addSpecRow() {
+    const wrapper = document.getElementById('spec-wrapper');
+    const row = document.createElement('div');
+    row.className = 'flex flex-col sm:flex-row gap-2 sm:items-center spec-row bg-slate-50 sm:bg-transparent p-3 sm:p-0 rounded-lg border border-slate-200 sm:border-0';
+    row.innerHTML = `<input type="text" name="spec_label[]" placeholder="Label" class="sm:w-1/2 px-3 py-2 border rounded-lg text-sm">
+      <input type="text" name="spec_value[]" placeholder="Value" class="sm:w-1/2 px-3 py-2 border rounded-lg text-sm">
+      <button type="button" onclick="this.closest('.spec-row').remove()" class="as-btn-danger-ghost self-end sm:self-auto" aria-label="Remove">✕</button>`;
+    wrapper.appendChild(row);
+  }
+  function addPriceRow() {
+    const wrapper = document.getElementById('price-wrapper');
+    const row = document.createElement('div');
+    row.className = 'flex flex-col sm:flex-row gap-2 sm:items-center price-row bg-slate-50 sm:bg-transparent p-3 sm:p-0 rounded-lg border border-slate-200 sm:border-0';
+    row.innerHTML = `<input type="text" name="price_desc[]" placeholder="Description" class="flex-1 px-3 py-2 border rounded-lg text-sm">
+      <div class="flex items-center gap-2">
+        <input type="text" name="price_amount[]" placeholder="Amount" class="flex-1 sm:w-36 px-3 py-2 border rounded-lg text-sm font-mono">
+        <button type="button" onclick="this.closest('.price-row').remove()" class="as-btn-danger-ghost shrink-0" aria-label="Remove">✕</button>
+      </div>`;
+    wrapper.appendChild(row);
+  }
+</script>
+<%- include('../partials/footer') %>

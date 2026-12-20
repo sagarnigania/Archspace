@@ -1,0 +1,319 @@
+<%- include('../partials/header', { pageTitle: 'Payment Reminders · ArchSpace' }) %>
+
+<div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-5">
+  <div>
+    <h1 class="font-display text-2xl font-bold text-slate-900">Payment Reminders</h1>
+    <p class="text-sm text-slate-500 mt-0.5">Track overdue installments, upcoming dues, and client follow-ups in one place.</p>
+  </div>
+  <% if (canWrite('reminders') && open_bills && open_bills.length) { %>
+  <button type="button" onclick="openScheduleReminderModal()" class="as-btn-primary self-start sm:self-auto">
+    <%- include('../partials/icons', { icon: 'plus', cls: 'w-4 h-4' }) %>
+    <span>Schedule Reminder</span>
+  </button>
+  <% } %>
+</div>
+
+<!-- KPI Cards -->
+<div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
+  <a href="<%= page_href({ status: 'overdue', page: 1 }) %>" class="as-card p-4 hover:border-red-300 transition-colors <%= status_filter === 'overdue' ? 'ring-1 ring-red-400/50' : '' %>">
+    <p class="text-xs font-medium text-red-600">Overdue</p>
+    <p class="text-2xl font-bold text-red-600 tabular-nums mt-1"><%= kpis.overdue_count %></p>
+    <p class="text-xs text-slate-500 fin-figure mt-0.5 tabular-nums">₹<%= Number(kpis.overdue_amount || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 }) %></p>
+  </a>
+  <a href="<%= page_href({ status: 'today', page: 1 }) %>" class="as-card p-4 hover:border-amber-300 transition-colors <%= status_filter === 'today' ? 'ring-1 ring-amber-400/50' : '' %>">
+    <p class="text-xs font-medium text-amber-700">Due Today</p>
+    <p class="text-2xl font-bold text-amber-700 tabular-nums mt-1"><%= kpis.today_count %></p>
+    <p class="text-xs text-slate-500 mt-0.5">Needs follow-up</p>
+  </a>
+  <a href="<%= page_href({ status: 'week', page: 1 }) %>" class="as-card p-4 hover:border-blue-300 transition-colors <%= status_filter === 'week' ? 'ring-1 ring-blue-400/50' : '' %>">
+    <p class="text-xs font-medium text-blue-700">Next 7 Days</p>
+    <p class="text-2xl font-bold text-blue-700 tabular-nums mt-1"><%= kpis.soon_count %></p>
+    <p class="text-xs text-slate-500 mt-0.5">Upcoming installments</p>
+  </a>
+  <a href="<%= page_href({ status: 'pending', page: 1 }) %>" class="as-card p-4 hover:border-slate-300 transition-colors <%= status_filter === 'pending' ? 'ring-1 ring-[#1D3557]/25' : '' %>">
+    <p class="text-xs font-medium text-slate-500">All Pending</p>
+    <p class="text-2xl font-bold text-slate-900 tabular-nums mt-1"><%= kpis.pending_count %></p>
+    <p class="text-xs text-slate-500 fin-figure mt-0.5 tabular-nums">₹<%= Number(kpis.pending_amount || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 }) %></p>
+  </a>
+</div>
+
+<!-- Tabs & Filters -->
+<div class="as-card p-3.5 sm:p-4 mb-5 space-y-3">
+  <div class="as-tab-bar no-scrollbar">
+    <a href="<%= page_href({ status: 'pending', page: 1 }) %>" class="as-tab <%= status_filter === 'pending' ? 'is-active' : '' %>">Pending <span class="ml-1 opacity-70 tabular-nums"><%= kpis.pending_count %></span></a>
+    <a href="<%= page_href({ status: 'overdue', page: 1 }) %>" class="as-tab <%= status_filter === 'overdue' ? 'is-active' : '' %>">Overdue <span class="ml-1 opacity-70 tabular-nums"><%= kpis.overdue_count %></span></a>
+    <a href="<%= page_href({ status: 'today', page: 1 }) %>" class="as-tab <%= status_filter === 'today' ? 'is-active' : '' %>">Due Today <span class="ml-1 opacity-70 tabular-nums"><%= kpis.today_count %></span></a>
+    <a href="<%= page_href({ status: 'week', page: 1 }) %>" class="as-tab <%= status_filter === 'week' ? 'is-active' : '' %>">Next 7 Days</a>
+    <a href="<%= page_href({ status: 'received', page: 1 }) %>" class="as-tab <%= status_filter === 'received' ? 'is-active' : '' %>">Received <span class="ml-1 opacity-70 tabular-nums"><%= kpis.received_count %></span></a>
+    <a href="<%= page_href({ status: 'cancelled', page: 1 }) %>" class="as-tab <%= status_filter === 'cancelled' ? 'is-active' : '' %>">Cancelled</a>
+    <a href="<%= page_href({ status: 'all', page: 1 }) %>" class="as-tab <%= status_filter === 'all' ? 'is-active' : '' %>">All <span class="ml-1 opacity-70 tabular-nums"><%= kpis.all_count %></span></a>
+  </div>
+  <form method="get" action="/reminders" class="flex flex-col sm:flex-row gap-2">
+    <input type="hidden" name="status" value="<%= status_filter %>">
+    <input type="hidden" name="per_page" value="<%= pagination.per_page %>">
+    <div class="relative flex-1">
+      <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"><%- include('../partials/icons', { icon: 'search', cls: 'w-4 h-4' }) %></span>
+      <input type="text" name="q" value="<%= search_q %>" placeholder="Search client, bill ID, mobile, or note..." class="w-full pl-9 pr-3 py-2 border rounded-lg text-sm">
+    </div>
+    <div class="flex gap-2">
+      <select name="sort" onchange="this.form.submit()" aria-label="Sort reminders" class="px-3 py-2 border rounded-lg text-sm bg-white flex-1 sm:flex-none sm:w-44">
+        <option value="due_asc" <%= sort_mode === 'due_asc' ? 'selected' : '' %>>Due Date (Soonest)</option>
+        <option value="due_desc" <%= sort_mode === 'due_desc' ? 'selected' : '' %>>Due Date (Latest)</option>
+        <option value="amount_high" <%= sort_mode === 'amount_high' ? 'selected' : '' %>>Highest Amount</option>
+        <option value="updated" <%= sort_mode === 'updated' ? 'selected' : '' %>>Recently Updated</option>
+      </select>
+      <button type="submit" class="as-btn-secondary shrink-0">Apply</button>
+    </div>
+  </form>
+</div>
+
+<!-- Mobile Cards (< md) -->
+<div class="md:hidden space-y-3">
+  <% if (reminders_list && reminders_list.length) { %>
+    <% reminders_list.forEach(function(r) { %>
+    <div class="as-card p-4 space-y-3 <%= r.is_overdue ? 'border-red-300 bg-red-50/30' : (r.is_today ? 'border-amber-300 bg-amber-50/20' : '') %>">
+      <div class="flex items-start justify-between gap-3">
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <% if (r.status === 'received') { %>
+            <span class="px-2 py-0.5 rounded-md border border-emerald-300 bg-emerald-50 text-emerald-700 text-[10px] font-semibold">Received</span>
+            <% } else if (r.status === 'cancelled') { %>
+            <span class="px-2 py-0.5 rounded-md border border-slate-300 bg-slate-100 text-slate-500 text-[10px] font-semibold">Cancelled</span>
+            <% } else if (r.is_overdue) { %>
+            <span class="px-2 py-0.5 rounded-md border border-red-300 bg-red-50 text-red-700 text-[10px] font-semibold">Overdue</span>
+            <% } else if (r.is_today) { %>
+            <span class="px-2 py-0.5 rounded-md border border-amber-300 bg-amber-50 text-amber-800 text-[10px] font-semibold">Due Today</span>
+            <% } else { %>
+            <span class="px-2 py-0.5 rounded-md border border-blue-200 bg-blue-50 text-blue-700 text-[10px] font-semibold">Scheduled</span>
+            <% } %>
+            <a href="/bills/<%= r.bill_id %>" class="font-mono text-xs font-semibold text-blue-600 hover:underline"><%= r.bill_id %></a>
+          </div>
+          <p class="text-sm font-bold text-slate-900 mt-1 truncate"><%= r.client_name %></p>
+          <p class="text-xs text-slate-500 tabular-nums mt-0.5">Due <%= r.due_date %><% if (r.note) { %> · <%= r.note %><% } %></p>
+        </div>
+        <p class="text-base font-bold font-mono text-slate-900 fin-figure shrink-0">₹<%= Number(r.amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) %></p>
+      </div>
+
+      <% if (r.status === 'pending') { %>
+        <% if (canWrite('reminders')) { %>
+        <form action="/bills/reminders/<%= r.id %>/update" method="POST" class="flex items-center gap-2">
+          <input type="date" name="due_date" value="<%= r.due_date %>" class="flex-1 px-2.5 py-1.5 border rounded-lg text-xs">
+          <button type="submit" class="as-btn-secondary py-1.5 px-3 text-xs min-h-[34px]">Reschedule</button>
+        </form>
+        <% } %>
+        <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
+          <a href="/bills/reminders/<%= r.id %>/pdf" target="_blank" rel="noopener" class="as-btn-secondary py-1.5 px-2.5 text-xs min-h-[36px]">
+            <%- include('../partials/icons', { icon: 'pdf', cls: 'w-3.5 h-3.5' }) %>
+            <span>PDF</span>
+          </a>
+          <button type="button" class="js-share-doc as-btn-secondary py-1.5 px-2.5 min-h-[36px]" aria-label="Share reminder"
+            data-title="Payment Reminder · <%= r.bill_id %>"
+            data-text="Payment reminder for <%= r.client_name %>: INR <%= Number(r.amount || 0).toFixed(2) %> due on <%= r.due_date %> (<%= r.bill_id %>)."
+            data-url="/bills/<%= r.bill_id %>"
+            data-pdf-url="/bills/reminders/<%= r.id %>/pdf"
+            data-filename="reminder-<%= r.bill_id %>-<%= r.id %>.pdf">
+            <%- include('../partials/icons', { icon: 'share', cls: 'w-3.5 h-3.5' }) %>
+          </button>
+          <% if (canWrite('reminders') && email_enabled) { %>
+          <button type="button" class="js-send-email as-btn-secondary py-1.5 px-2.5 min-h-[36px] text-indigo-700" data-preview-url="/bills/reminders/<%= r.id %>/email/preview" data-send-url="/bills/reminders/<%= r.id %>/email" data-label="Payment Reminder (<%= r.bill_id %>)" aria-label="Email">
+            <%- include('../partials/icons', { icon: 'email', cls: 'w-3.5 h-3.5' }) %>
+          </button>
+          <% } %>
+          <% if (canWrite('reminders') && whatsapp_enabled) { %>
+          <button type="button" class="js-send-whatsapp as-btn-secondary py-1.5 px-2.5 min-h-[36px] text-emerald-700" data-preview-url="/bills/reminders/<%= r.id %>/whatsapp/preview" data-send-url="/bills/reminders/<%= r.id %>/whatsapp" data-label="Payment Reminder (<%= r.bill_id %>)" aria-label="WhatsApp">
+            <%- include('../partials/icons', { icon: 'whatsapp', cls: 'w-3.5 h-3.5' }) %>
+          </button>
+          <% } %>
+          <% if (canWrite('reminders')) { %>
+          <form action="/bills/reminders/<%= r.id %>/status" method="POST" class="ml-auto">
+            <input type="hidden" name="status" value="received">
+            <button type="submit" class="as-btn-emerald py-1.5 px-3 text-xs min-h-[36px]">Mark Paid</button>
+          </form>
+          <% } %>
+        </div>
+      <% } %>
+    </div>
+    <% }); %>
+    <div class="as-card overflow-hidden">
+      <%- include('../partials/pagination', { pagination, page_href }) %>
+    </div>
+  <% } else { %>
+    <div class="as-card p-8 text-center text-sm text-slate-400">No reminders found in this view.</div>
+  <% } %>
+</div>
+
+<!-- Desktop Table (md+) -->
+<div class="hidden md:block as-card overflow-hidden">
+  <div class="as-table-wrap">
+    <table class="w-full text-left text-xs text-slate-600">
+      <thead>
+        <tr>
+          <th class="px-5 py-3">Client &amp; Bill</th>
+          <th class="px-4 py-3 text-right">Amount</th>
+          <th class="px-4 py-3">Due Date</th>
+          <th class="px-4 py-3">Note</th>
+          <th class="px-4 py-3">Status</th>
+          <th class="px-5 py-3 text-right">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% if (reminders_list && reminders_list.length) { %>
+          <% reminders_list.forEach(function(r) { %>
+          <tr class="<%= r.is_overdue ? 'bg-red-50/40' : (r.is_today ? 'bg-amber-50/30' : '') %>">
+            <td class="px-5 py-3.5">
+              <% if (r.user_id && canRead('clients')) { %>
+              <a href="/users/<%= r.user_id %>" class="font-semibold text-slate-900 hover:text-blue-600 block"><%= r.client_name %></a>
+              <% } else { %>
+              <span class="font-semibold text-slate-900 block"><%= r.client_name %></span>
+              <% } %>
+              <a href="/bills/<%= r.bill_id %>" class="font-mono text-[11px] text-blue-600 hover:underline"><%= r.bill_id %></a>
+              <% if (r.mobile) { %><span class="text-[11px] text-slate-400 ml-1.5 tabular-nums"><%= r.mobile %></span><% } %>
+            </td>
+            <td class="px-4 py-3.5 text-right font-mono font-bold text-slate-900 fin-figure whitespace-nowrap">₹<%= Number(r.amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) %></td>
+            <td class="px-4 py-3.5 whitespace-nowrap">
+              <% if (r.status === 'pending' && canWrite('reminders')) { %>
+              <form action="/bills/reminders/<%= r.id %>/update" method="POST" class="inline-flex items-center gap-1.5">
+                <input type="date" name="due_date" value="<%= r.due_date %>" class="px-2 py-1 border rounded-md text-xs tabular-nums">
+                <button type="submit" class="text-[11px] font-semibold text-blue-600 hover:underline">Save</button>
+              </form>
+              <% } else { %>
+              <span class="tabular-nums <%= r.is_overdue ? 'text-red-600 font-semibold' : '' %>"><%= r.due_date %></span>
+              <% } %>
+            </td>
+            <td class="px-4 py-3.5 max-w-[180px] truncate"><%= r.note || '—' %></td>
+            <td class="px-4 py-3.5 whitespace-nowrap">
+              <% if (r.status === 'received') { %>
+              <span class="px-2 py-0.5 rounded-md border border-emerald-300 bg-emerald-50 text-emerald-700 text-[10.5px] font-semibold">Received</span>
+              <% } else if (r.status === 'cancelled') { %>
+              <span class="px-2 py-0.5 rounded-md border border-slate-300 bg-slate-100 text-slate-500 text-[10.5px] font-semibold">Cancelled</span>
+              <% } else if (r.is_overdue) { %>
+              <span class="px-2 py-0.5 rounded-md border border-red-300 bg-red-50 text-red-700 text-[10.5px] font-semibold">Overdue</span>
+              <% } else if (r.is_today) { %>
+              <span class="px-2 py-0.5 rounded-md border border-amber-300 bg-amber-50 text-amber-800 text-[10.5px] font-semibold">Due Today</span>
+              <% } else { %>
+              <span class="px-2 py-0.5 rounded-md border border-blue-200 bg-blue-50 text-blue-700 text-[10.5px] font-semibold">Pending</span>
+              <% } %>
+            </td>
+            <td class="px-5 py-3.5 whitespace-nowrap">
+              <div class="inline-flex items-center justify-end gap-1.5 w-full">
+                <a href="/bills/reminders/<%= r.id %>/pdf" target="_blank" rel="noopener" class="inline-flex items-center gap-1 px-2 py-1.5 rounded-md bg-[#1D3557] hover:bg-[#162944] text-white text-[10.5px] font-semibold" title="Open reminder PDF in new tab">
+                  <%- include('../partials/icons', { icon: 'pdf', cls: 'w-3.5 h-3.5' }) %>
+                  <span>PDF</span>
+                </a>
+                <a href="/bills/reminders/<%= r.id %>/pdf?download=1" class="p-1.5 rounded-md border border-slate-200 text-slate-600 hover:bg-slate-100" title="Download PDF">
+                  <%- include('../partials/icons', { icon: 'download', cls: 'w-3.5 h-3.5' }) %>
+                </a>
+                <button type="button" class="js-share-doc p-1.5 rounded-md border border-slate-200 text-slate-600 hover:bg-slate-100" title="Share reminder"
+                  data-title="Payment Reminder · <%= r.bill_id %>"
+                  data-text="Payment reminder for <%= r.client_name %>: INR <%= Number(r.amount || 0).toFixed(2) %> due on <%= r.due_date %> (<%= r.bill_id %>)."
+                  data-url="/bills/<%= r.bill_id %>"
+                  data-pdf-url="/bills/reminders/<%= r.id %>/pdf"
+                  data-filename="reminder-<%= r.bill_id %>-<%= r.id %>.pdf">
+                  <%- include('../partials/icons', { icon: 'share', cls: 'w-3.5 h-3.5' }) %>
+                </button>
+                <% if (r.status === 'pending' && canWrite('reminders')) { %>
+                  <% if (email_enabled) { %>
+                  <button type="button" class="js-send-email p-1.5 rounded-md bg-indigo-600 hover:bg-indigo-700 text-white" data-preview-url="/bills/reminders/<%= r.id %>/email/preview" data-send-url="/bills/reminders/<%= r.id %>/email" data-label="Payment Reminder (<%= r.bill_id %>)" title="Email reminder">
+                    <%- include('../partials/icons', { icon: 'email', cls: 'w-3.5 h-3.5' }) %>
+                  </button>
+                  <% } %>
+                  <% if (whatsapp_enabled) { %>
+                  <button type="button" class="js-send-whatsapp p-1.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white" data-preview-url="/bills/reminders/<%= r.id %>/whatsapp/preview" data-send-url="/bills/reminders/<%= r.id %>/whatsapp" data-label="Payment Reminder (<%= r.bill_id %>)" title="Send on WhatsApp">
+                    <%- include('../partials/icons', { icon: 'whatsapp', cls: 'w-3.5 h-3.5' }) %>
+                  </button>
+                  <% } %>
+                  <form action="/bills/reminders/<%= r.id %>/status" method="POST" class="inline">
+                    <input type="hidden" name="status" value="received">
+                    <button type="submit" class="px-2 py-1.5 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-700 hover:bg-emerald-100 text-[10.5px] font-semibold">Received</button>
+                  </form>
+                  <form action="/bills/reminders/<%= r.id %>/status" method="POST" class="inline" data-confirm="Cancel this reminder for <%= r.client_name %>?" data-confirm-title="Cancel reminder" data-confirm-label="Cancel Reminder">
+                    <input type="hidden" name="status" value="cancelled">
+                    <button type="submit" class="px-2 py-1.5 rounded-md text-red-600 hover:bg-red-50 text-[10.5px] font-semibold">Cancel</button>
+                  </form>
+                <% } %>
+              </div>
+            </td>
+          </tr>
+          <% }); %>
+        <% } else { %>
+          <tr><td colspan="6" class="px-5 py-10 text-center text-sm text-slate-400">No reminders found in this view.</td></tr>
+        <% } %>
+      </tbody>
+    </table>
+  </div>
+  <%- include('../partials/pagination', { pagination, page_href }) %>
+</div>
+
+<!-- Schedule Reminder Modal -->
+<% if (canWrite('reminders') && open_bills && open_bills.length) { %>
+<div id="schedule_modal" class="hidden as-modal-backdrop" onclick="if(event.target===this) closeScheduleReminderModal();">
+  <div class="as-modal-panel sm:max-w-lg">
+    <div class="as-sheet-handle"></div>
+    <div class="flex justify-between items-center px-5 py-4 border-b border-slate-200">
+      <div>
+        <h3 class="text-base font-bold text-slate-900">Schedule Payment Reminder</h3>
+        <p class="text-xs text-slate-500 mt-0.5">Select an open bill to schedule a follow-up installment.</p>
+      </div>
+      <button type="button" onclick="closeScheduleReminderModal()" aria-label="Close" class="w-9 h-9 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+        <%- include('../partials/icons', { icon: 'close', cls: 'w-5 h-5' }) %>
+      </button>
+    </div>
+    <form action="/reminders/create" method="POST" class="p-5 sm:p-6 space-y-4 text-xs">
+      <div>
+        <label class="font-semibold text-slate-700 block mb-1">Open Bill <span class="text-red-500">*</span></label>
+        <select name="bill_id" id="rem_bill_select" required class="w-full px-3 py-2.5 border rounded-lg text-sm bg-white">
+          <option value="">Choose a bill...</option>
+          <% open_bills.forEach(function(b) { %>
+          <option value="<%= b.bill_id %>" data-balance="<%= b.balance %>" data-due="<%= b.due_date %>"><%= b.bill_id %> — <%= b.client_name %> (Due ₹<%= Number(b.balance || 0).toFixed(2) %>)</option>
+          <% }); %>
+        </select>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+        <div>
+          <label class="font-semibold text-slate-700 block mb-1">Installment Amount (INR) <span class="text-red-500">*</span></label>
+          <input type="number" step="0.01" min="1" name="amount" id="rem_amount_input" required class="w-full px-3 py-2 border rounded-lg text-sm" placeholder="0.00">
+        </div>
+        <div>
+          <label class="font-semibold text-slate-700 block mb-1">Due Date <span class="text-red-500">*</span></label>
+          <input type="date" name="due_date" id="rem_due_input" required value="<%= today_date %>" class="w-full px-3 py-2 border rounded-lg text-sm">
+        </div>
+      </div>
+      <div>
+        <label class="font-semibold text-slate-700 block mb-1">Note</label>
+        <input type="text" name="note" placeholder="e.g. 2nd installment / handover payment" class="w-full px-3 py-2 border rounded-lg text-sm">
+      </div>
+      <div class="pt-1 flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+        <button type="button" onclick="closeScheduleReminderModal()" class="as-btn-secondary w-full sm:w-auto">Cancel</button>
+        <button type="submit" class="as-btn-primary w-full sm:w-auto px-6">Save Reminder</button>
+      </div>
+    </form>
+  </div>
+</div>
+<script>
+function openScheduleReminderModal() {
+  var m = document.getElementById('schedule_modal');
+  if (!m) return;
+  m.classList.remove('hidden');
+  document.body.style.overflow = 'hidden';
+}
+function closeScheduleReminderModal() {
+  var m = document.getElementById('schedule_modal');
+  if (!m) return;
+  m.classList.add('hidden');
+  document.body.style.overflow = '';
+}
+(function() {
+  var sel = document.getElementById('rem_bill_select');
+  if (!sel) return;
+  sel.addEventListener('change', function() {
+    var opt = sel.options[sel.selectedIndex];
+    if (!opt || !opt.value) return;
+    var amt = opt.getAttribute('data-balance');
+    var due = opt.getAttribute('data-due');
+    if (amt) document.getElementById('rem_amount_input').value = amt;
+    if (due) document.getElementById('rem_due_input').value = due;
+  });
+})();
+</script>
+<% } %>
+<%- include('../partials/footer') %>

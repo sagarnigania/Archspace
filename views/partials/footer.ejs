@@ -1,0 +1,653 @@
+  </main>
+
+  <!-- Mobile & Tablet Fixed Bottom Tab Bar (< lg) -->
+  <%
+    const mobileTabs = [{ href: '/', key: 'dashboard', label: 'Home', icon: 'home' }];
+    if (canRead('clients')) mobileTabs.push({ href: '/users', key: 'users', label: 'Clients', icon: 'clients' });
+    if (canRead('quotations')) mobileTabs.push({ href: '/quotations', key: 'quotations', label: 'Quotes', icon: 'quotations' });
+    if (canRead('bills') && mobileTabs.length < 4) mobileTabs.push({ href: '/bills', key: 'bills', label: 'Bills', icon: 'bills' });
+    else if (canRead('projects') && mobileTabs.length < 4) mobileTabs.push({ href: '/projects', key: 'projects', label: 'Projects', icon: 'projects' });
+    if (canRead('reminders') && mobileTabs.length < 4) mobileTabs.push({ href: '/reminders', key: 'reminders', label: 'Reminders', icon: 'clock' });
+    const primaryKeys = mobileTabs.map(t => t.key);
+    const gridColsClass = mobileTabs.length === 4 ? 'grid-cols-5' : mobileTabs.length === 3 ? 'grid-cols-4' : mobileTabs.length === 2 ? 'grid-cols-3' : 'grid-cols-2';
+  %>
+  <nav class="as-bottom-nav fixed bottom-0 inset-x-0 z-40 lg:hidden" aria-label="Bottom navigation">
+    <div class="grid <%= gridColsClass %> max-w-xl mx-auto px-1">
+      <% mobileTabs.forEach(function(tab) { %>
+      <a href="<%= tab.href %>" class="as-bottom-tab relative <%= active_tab === tab.key ? 'is-active' : '' %>">
+        <%- include('./icons', { icon: tab.icon, cls: 'w-5 h-5' }) %>
+        <span><%= tab.label %></span>
+      </a>
+      <% }); %>
+      <button type="button" onclick="openMoreSheet()" class="as-bottom-tab <%= !primaryKeys.includes(active_tab) && active_tab !== '' ? 'is-active' : '' %>" aria-label="More navigation options">
+        <%- include('./icons', { icon: 'more', cls: 'w-5 h-5' }) %>
+        <span>More</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Mobile/Tablet Slide-Up "More" Sheet -->
+  <div id="moreSheet" class="as-modal-backdrop hidden" onclick="if(event.target===this) closeMoreSheet();">
+    <div class="as-modal-panel sm:max-w-md">
+      <div class="as-sheet-handle"></div>
+      <div class="flex items-center justify-between px-5 pt-3 pb-3 border-b border-slate-200">
+        <div>
+          <p class="text-sm font-bold text-slate-900"><%= session.full_name || session.username %></p>
+          <p class="text-[11px] text-slate-500 capitalize"><%= session.role || 'staff' %> account</p>
+        </div>
+        <button type="button" onclick="closeMoreSheet()" aria-label="Close menu" class="w-9 h-9 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+          <%- include('./icons', { icon: 'close', cls: 'w-5 h-5' }) %>
+        </button>
+      </div>
+      <div class="p-3 space-y-1 max-h-[70vh] overflow-y-auto">
+        <% if (canRead('clients')) { %>
+        <a href="/users" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-800 hover:bg-slate-100 <%= active_tab === 'users' ? 'bg-slate-100 font-semibold' : '' %>">
+          <%- include('./icons', { icon: 'clients', cls: 'w-5 h-5 text-slate-500' }) %>
+          <span class="flex-1">Clients Directory</span>
+          <%- include('./icons', { icon: 'chevron-right', cls: 'w-4 h-4 text-slate-400' }) %>
+        </a>
+        <% } %>
+        <% if (canRead('quotations')) { %>
+        <a href="/quotations" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-800 hover:bg-slate-100 <%= active_tab === 'quotations' ? 'bg-slate-100 font-semibold' : '' %>">
+          <%- include('./icons', { icon: 'quotations', cls: 'w-5 h-5 text-slate-500' }) %>
+          <span class="flex-1">Quotations</span>
+          <%- include('./icons', { icon: 'chevron-right', cls: 'w-4 h-4 text-slate-400' }) %>
+        </a>
+        <% } %>
+        <% if (canRead('projects')) { %>
+        <a href="/projects" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-800 hover:bg-slate-100 <%= active_tab === 'projects' ? 'bg-slate-100 font-semibold' : '' %>">
+          <%- include('./icons', { icon: 'projects', cls: 'w-5 h-5 text-slate-500' }) %>
+          <span class="flex-1">Projects &amp; Drawings</span>
+          <%- include('./icons', { icon: 'chevron-right', cls: 'w-4 h-4 text-slate-400' }) %>
+        </a>
+        <% } %>
+        <% if (canRead('bills')) { %>
+        <a href="/bills" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-800 hover:bg-slate-100 <%= active_tab === 'bills' ? 'bg-slate-100 font-semibold' : '' %>">
+          <%- include('./icons', { icon: 'bills', cls: 'w-5 h-5 text-slate-500' }) %>
+          <span class="flex-1">Bills &amp; Payments</span>
+          <%- include('./icons', { icon: 'chevron-right', cls: 'w-4 h-4 text-slate-400' }) %>
+        </a>
+        <% } %>
+        <% if (canRead('reminders')) { %>
+        <a href="/reminders" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-800 hover:bg-slate-100 <%= active_tab === 'reminders' ? 'bg-slate-100 font-semibold' : '' %>">
+          <%- include('./icons', { icon: 'clock', cls: 'w-5 h-5 text-slate-500' }) %>
+          <span class="flex-1">Reminders</span>
+          <% if (typeof overdue_reminder_count !== 'undefined' && overdue_reminder_count > 0) { %>
+          <span class="px-1.5 py-0.5 rounded-full bg-red-600 text-white text-[10px] font-bold tabular-nums"><%= overdue_reminder_count %> overdue</span>
+          <% } else if (typeof pending_reminder_count !== 'undefined' && pending_reminder_count > 0) { %>
+          <span class="px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold tabular-nums"><%= pending_reminder_count %></span>
+          <% } %>
+          <%- include('./icons', { icon: 'chevron-right', cls: 'w-4 h-4 text-slate-400' }) %>
+        </a>
+        <% } %>
+        <% if (canRead('reports')) { %>
+        <a href="/reports/financial" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-800 hover:bg-slate-100 <%= active_tab === 'reports' ? 'bg-slate-100 font-semibold' : '' %>">
+          <%- include('./icons', { icon: 'reports', cls: 'w-5 h-5 text-slate-500' }) %>
+          <span class="flex-1">Financial Reports</span>
+          <%- include('./icons', { icon: 'chevron-right', cls: 'w-4 h-4 text-slate-400' }) %>
+        </a>
+        <% } %>
+        <% if (is_admin) { %>
+        <a href="/team" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-800 hover:bg-slate-100 <%= active_tab === 'accounts' ? 'bg-slate-100 font-semibold' : '' %>">
+          <%- include('./icons', { icon: 'team', cls: 'w-5 h-5 text-slate-500' }) %>
+          <span class="flex-1">Team &amp; Permissions</span>
+          <%- include('./icons', { icon: 'chevron-right', cls: 'w-4 h-4 text-slate-400' }) %>
+        </a>
+        <a href="/admin/company" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-800 hover:bg-slate-100 <%= active_tab === 'admin' ? 'bg-slate-100 font-semibold' : '' %>">
+          <%- include('./icons', { icon: 'settings', cls: 'w-5 h-5 text-slate-500' }) %>
+          <span class="flex-1">Settings &amp; Backup</span>
+          <%- include('./icons', { icon: 'chevron-right', cls: 'w-4 h-4 text-slate-400' }) %>
+        </a>
+        <% } %>
+        <div class="border-t border-slate-200 my-2"></div>
+        <button type="button" onclick="toggleFinancials(); closeMoreSheet();" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:bg-slate-100 text-left">
+          <span class="js-eye-open"><%- include('./icons', { icon: 'eye', cls: 'w-5 h-5 text-slate-500' }) %></span>
+          <span class="js-eye-closed hidden"><%- include('./icons', { icon: 'eye-off', cls: 'w-5 h-5 text-slate-500' }) %></span>
+          <span class="flex-1">Hide / Show Financial Figures</span>
+        </button>
+        <button type="button" onclick="cycleTheme();" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:bg-slate-100 text-left">
+          <span class="js-theme-sun"><%- include('./icons', { icon: 'sun', cls: 'w-5 h-5 text-slate-500' }) %></span>
+          <span class="js-theme-moon hidden"><%- include('./icons', { icon: 'moon', cls: 'w-5 h-5 text-slate-500' }) %></span>
+          <span class="flex-1">Appearance</span>
+          <span id="moreThemeLabel" class="text-xs font-semibold text-slate-400 capitalize">System</span>
+        </button>
+        <div class="border-t border-slate-200 my-2"></div>
+        <a href="/logout" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-red-600 hover:bg-red-50">
+          <%- include('./icons', { icon: 'logout', cls: 'w-5 h-5' }) %>
+          <span>Sign Out</span>
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Notification Center Drawer / Modal -->
+  <div id="notifPanel" class="as-modal-backdrop hidden" onclick="if(event.target===this) closeNotifPanel();">
+    <div class="as-modal-panel sm:max-w-lg max-h-[85vh] flex flex-col">
+      <div class="as-sheet-handle"></div>
+      <div class="flex items-center justify-between px-5 py-3.5 border-b border-slate-200 shrink-0">
+        <div>
+          <h3 class="text-base font-bold text-slate-900">Notifications</h3>
+          <p id="notifSubtitle" class="text-[11px] text-slate-500">Reminders, dues &amp; studio updates</p>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button type="button" id="notifClearBtn" onclick="markNotifsSeen()" class="text-xs font-semibold text-blue-600 hover:text-blue-700 px-2.5 py-1.5 rounded-lg hover:bg-blue-50">Mark all read</button>
+          <button type="button" onclick="closeNotifPanel()" aria-label="Close notifications" class="w-9 h-9 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+            <%- include('./icons', { icon: 'close', cls: 'w-5 h-5' }) %>
+          </button>
+        </div>
+      </div>
+      <div class="px-5 pt-3 border-b border-slate-200 flex gap-2 shrink-0">
+        <button type="button" id="notifTabAlerts" onclick="switchNotifTab('alerts')" class="px-3 py-2 text-xs font-semibold border-b-2 border-[#1D3557] text-[#1D3557] dark:border-blue-400 dark:text-blue-400 -mb-px">Action Alerts</button>
+        <button type="button" id="notifTabActivity" onclick="switchNotifTab('activity')" class="px-3 py-2 text-xs font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800 -mb-px">Recent Activity</button>
+      </div>
+      <div id="notifBody" class="overflow-y-auto p-3 flex-1 min-h-[180px]">
+        <p class="text-sm text-slate-400 text-center py-10">Loading updates…</p>
+      </div>
+      <% if (canRead('reminders')) { %>
+      <div class="px-5 py-3 border-t border-slate-200 shrink-0 flex items-center justify-between text-xs">
+        <a href="/reminders" class="font-semibold text-blue-600 hover:underline">Open Reminders Hub →</a>
+        <% if (is_admin) { %>
+        <a href="/team/activity" class="text-slate-500 hover:text-slate-800">Full activity log</a>
+        <% } %>
+      </div>
+      <% } %>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="asToastWrap" class="fixed bottom-20 lg:bottom-6 left-1/2 -translate-x-1/2 z-[70] flex flex-col items-center gap-2 pointer-events-none px-4 w-full max-w-sm"></div>
+
+  <!-- Shared Email / WhatsApp Send Modal (Bottom Sheet on Phone, Centered Dialog on Tablet+) -->
+  <div id="sendModal" class="as-modal-backdrop hidden">
+    <div class="as-modal-panel sm:max-w-lg">
+      <div class="as-sheet-handle"></div>
+      <div class="flex items-center justify-between px-5 py-4 border-b border-slate-200">
+        <div class="min-w-0">
+          <h3 id="sendModalTitle" class="text-base font-bold text-slate-900 truncate">Send Message</h3>
+          <p id="sendModalMeta" class="text-xs text-slate-500 truncate mt-0.5"></p>
+        </div>
+        <button type="button" onclick="closeSendModal()" aria-label="Close" class="w-9 h-9 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 shrink-0 ml-2">
+          <%- include('./icons', { icon: 'close', cls: 'w-5 h-5' }) %>
+        </button>
+      </div>
+      <form id="sendModalForm" method="POST" action="" class="p-5 space-y-4">
+        <div id="sendModalChannel" class="hidden"></div>
+        <p id="sendModalPreviewNote" class="text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 hidden"></p>
+        <div>
+          <label id="sendModalRecipientLabel" for="sendModalRecipient" class="block text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1">Recipient</label>
+          <input type="text" id="sendModalRecipient" name="email" required class="w-full px-3 py-2.5 border rounded-lg text-sm">
+        </div>
+        <div id="sendModalCcWrap">
+          <label for="sendModalCc" class="block text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1">CC <span class="font-normal normal-case text-slate-400">(optional)</span></label>
+          <input type="text" id="sendModalCc" name="cc" class="w-full px-3 py-2.5 border rounded-lg text-sm">
+        </div>
+        <div id="sendModalSubjectWrap">
+          <label for="sendModalSubject" class="block text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1">Subject</label>
+          <input type="text" id="sendModalSubject" name="subject" class="w-full px-3 py-2.5 border rounded-lg text-sm">
+        </div>
+        <div>
+          <label for="sendModalMessage" class="block text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1">Message</label>
+          <textarea id="sendModalMessage" name="message" rows="5" class="w-full px-3 py-2.5 border rounded-lg text-sm"></textarea>
+        </div>
+        <div id="sendModalError" class="hidden text-xs font-medium as-alert-error rounded-lg px-3 py-2.5"></div>
+        <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-1">
+          <button type="button" onclick="closeSendModal()" class="as-btn-secondary w-full sm:w-auto">Cancel</button>
+          <button type="submit" id="sendModalSendBtn" class="as-btn-primary w-full sm:w-auto">Send</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Shared In-App Confirmation Modal (works inside iframe where window.confirm is blocked) -->
+  <div id="asConfirmModal" class="as-modal-backdrop hidden">
+    <div class="as-modal-panel sm:max-w-md">
+      <div class="as-sheet-handle"></div>
+      <div class="p-5 sm:p-6">
+        <h3 id="asConfirmTitle" class="text-base font-bold text-slate-900">Confirm action</h3>
+        <p id="asConfirmMessage" class="text-sm text-slate-600 mt-2 leading-relaxed"></p>
+        <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 mt-6">
+          <button type="button" id="asConfirmCancelBtn" class="as-btn-secondary w-full sm:w-auto">Cancel</button>
+          <button type="button" id="asConfirmOkBtn" class="as-btn-primary w-full sm:w-auto">Confirm</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function applyThemeIcons() {
+      var isDark = document.documentElement.classList.contains('dark');
+      document.querySelectorAll('.js-theme-sun').forEach(function(el) { el.classList.toggle('hidden', isDark); });
+      document.querySelectorAll('.js-theme-moon').forEach(function(el) { el.classList.toggle('hidden', !isDark); });
+      var label = document.getElementById('moreThemeLabel');
+      if (label) {
+        var cur = localStorage.getItem('archspace_theme') || 'system';
+        label.textContent = cur.charAt(0).toUpperCase() + cur.slice(1);
+      }
+    }
+
+    function applyFinancialIcons() {
+      var hidden = document.documentElement.classList.contains('hide-financials');
+      document.querySelectorAll('.js-eye-open').forEach(function(el) { el.classList.toggle('hidden', hidden); });
+      document.querySelectorAll('.js-eye-closed').forEach(function(el) { el.classList.toggle('hidden', !hidden); });
+    }
+
+    function cycleTheme() {
+      var order = ['system', 'light', 'dark'];
+      var current = localStorage.getItem('archspace_theme') || 'system';
+      var next = order[(order.indexOf(current) + 1) % order.length];
+      localStorage.setItem('archspace_theme', next);
+      var isDark = next === 'dark' || (next === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      document.documentElement.classList.toggle('dark', isDark);
+      applyThemeIcons();
+      window.dispatchEvent(new CustomEvent('archspace:theme-change', { detail: { dark: isDark, choice: next } }));
+    }
+
+    function toggleFinancials() {
+      var hidden = document.documentElement.classList.toggle('hide-financials');
+      localStorage.setItem('archspace_hide_financials', hidden ? '1' : '0');
+      applyFinancialIcons();
+    }
+
+    function openMoreSheet() {
+      document.getElementById('moreSheet').classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
+      applyThemeIcons();
+      applyFinancialIcons();
+    }
+    function closeMoreSheet() {
+      document.getElementById('moreSheet').classList.add('hidden');
+      document.body.style.overflow = '';
+    }
+
+    // In-app async confirm helper (iframe-safe replacement for window.confirm)
+    window.asConfirm = function(opts) {
+      return new Promise(function(resolve) {
+        var modal = document.getElementById('asConfirmModal');
+        var titleEl = document.getElementById('asConfirmTitle');
+        var msgEl = document.getElementById('asConfirmMessage');
+        var okBtn = document.getElementById('asConfirmOkBtn');
+        var cancelBtn = document.getElementById('asConfirmCancelBtn');
+
+        titleEl.textContent = (opts && opts.title) || 'Please confirm';
+        msgEl.textContent = (opts && opts.message) || 'Are you sure you want to continue?';
+        okBtn.textContent = (opts && opts.confirmLabel) || 'Confirm';
+        cancelBtn.textContent = (opts && opts.cancelLabel) || 'Cancel';
+        okBtn.className = (opts && opts.danger)
+          ? 'inline-flex items-center justify-center min-h-[40px] px-4 py-2.5 rounded-[10px] bg-red-600 hover:bg-red-700 text-white font-semibold text-sm w-full sm:w-auto cursor-pointer'
+          : 'as-btn-primary w-full sm:w-auto';
+
+        modal.classList.remove('hidden');
+        document.body.style.overflow = 'hidden';
+
+        function cleanup(result) {
+          modal.classList.add('hidden');
+          document.body.style.overflow = '';
+          okBtn.removeEventListener('click', onOk);
+          cancelBtn.removeEventListener('click', onCancel);
+          modal.removeEventListener('click', onBackdrop);
+          resolve(result);
+        }
+        function onOk() { cleanup(true); }
+        function onCancel() { cleanup(false); }
+        function onBackdrop(e) { if (e.target === modal) cleanup(false); }
+        okBtn.addEventListener('click', onOk);
+        cancelBtn.addEventListener('click', onCancel);
+        modal.addEventListener('click', onBackdrop);
+      });
+    };
+
+    // Declarative confirm for forms carrying data-confirm
+    document.addEventListener('submit', function(e) {
+      var form = e.target;
+      if (!form || !form.dataset || !form.dataset.confirm || form.dataset.confirmed === '1') return;
+      e.preventDefault();
+      window.asConfirm({
+        title: form.dataset.confirmTitle || 'Confirm action',
+        message: form.dataset.confirm,
+        confirmLabel: form.dataset.confirmLabel || 'Confirm',
+        danger: form.dataset.confirmDanger !== '0'
+      }).then(function(ok) {
+        if (ok) {
+          form.dataset.confirmed = '1';
+          form.submit();
+        }
+      });
+    });
+
+    // Shared Email / WhatsApp send modal logic (matches native Express POST routes)
+    function closeSendModal() {
+      var m = document.getElementById('sendModal');
+      if (m) m.classList.add('hidden');
+      document.body.style.overflow = '';
+    }
+
+    function openSendModal(channel, previewUrl, sendUrl, label) {
+      var modal = document.getElementById('sendModal');
+      var form = document.getElementById('sendModalForm');
+      var title = document.getElementById('sendModalTitle');
+      var meta = document.getElementById('sendModalMeta');
+      var recLabel = document.getElementById('sendModalRecipientLabel');
+      var recipientEl = document.getElementById('sendModalRecipient');
+      var ccWrap = document.getElementById('sendModalCcWrap');
+      var ccEl = document.getElementById('sendModalCc');
+      var subjectWrap = document.getElementById('sendModalSubjectWrap');
+      var subjectEl = document.getElementById('sendModalSubject');
+      var messageEl = document.getElementById('sendModalMessage');
+      var noteEl = document.getElementById('sendModalPreviewNote');
+      var errEl = document.getElementById('sendModalError');
+      var sendBtn = document.getElementById('sendModalSendBtn');
+
+      form.action = sendUrl;
+      errEl.classList.add('hidden');
+      errEl.textContent = '';
+      noteEl.classList.add('hidden');
+      title.textContent = (channel === 'email' ? 'Email ' : 'WhatsApp ') + (label || 'Document');
+      meta.textContent = 'Loading preview...';
+
+      if (channel === 'email') {
+        recLabel.textContent = 'To (Email)';
+        recipientEl.name = 'email';
+        recipientEl.type = 'email';
+        recipientEl.placeholder = 'client@example.com';
+        ccWrap.classList.remove('hidden');
+        subjectWrap.classList.remove('hidden');
+        sendBtn.textContent = 'Send Email';
+      } else {
+        recLabel.textContent = 'WhatsApp Number (with country code)';
+        recipientEl.name = 'number';
+        recipientEl.type = 'text';
+        recipientEl.placeholder = '919876543210';
+        ccWrap.classList.add('hidden');
+        subjectWrap.classList.add('hidden');
+        sendBtn.textContent = 'Send WhatsApp';
+      }
+
+      recipientEl.value = '';
+      ccEl.value = '';
+      subjectEl.value = '';
+      messageEl.value = '';
+      sendBtn.disabled = false;
+
+      modal.classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
+
+      fetch(previewUrl)
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+          if (data.error) {
+            errEl.textContent = data.error;
+            errEl.classList.remove('hidden');
+            meta.textContent = '';
+            return;
+          }
+          recipientEl.value = data.to || data.phone || '';
+          ccEl.value = data.cc || '';
+          subjectEl.value = data.subject || '';
+          messageEl.value = data.message || data.body || '';
+          meta.textContent = channel === 'email' ? 'Ready to send via SMTP' : 'Ready to send via WhatsApp Cloud API';
+          if (data.attachment_note || data.note) {
+            noteEl.textContent = data.attachment_note || data.note;
+            noteEl.classList.remove('hidden');
+          }
+        })
+        .catch(function() {
+          meta.textContent = 'Ready to compose';
+        });
+    }
+
+    document.addEventListener('click', function(e) {
+      var btn = e.target.closest('.js-send-email, .js-send-whatsapp');
+      if (!btn) return;
+      e.preventDefault();
+      var channel = btn.classList.contains('js-send-email') ? 'email' : 'whatsapp';
+      openSendModal(channel, btn.dataset.previewUrl, btn.dataset.sendUrl, btn.dataset.label);
+    });
+
+    document.getElementById('sendModal').addEventListener('click', function(e) {
+      if (e.target === this) closeSendModal();
+    });
+
+    document.getElementById('sendModalForm').addEventListener('submit', function() {
+      var btn = document.getElementById('sendModalSendBtn');
+      btn.disabled = true;
+      btn.textContent = 'Sending...';
+    });
+
+    document.addEventListener('keydown', function(e) {
+      if (e.key === 'Escape') {
+        closeMoreSheet();
+        closeSendModal();
+        closeNotifPanel();
+      }
+    });
+
+    // Lightweight iframe-safe toast helper
+    window.asToast = function(message, tone) {
+      var wrap = document.getElementById('asToastWrap');
+      if (!wrap) return;
+      var el = document.createElement('div');
+      var bg = tone === 'error'
+        ? 'bg-red-600 text-white'
+        : tone === 'warning'
+        ? 'bg-amber-600 text-white'
+        : 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900';
+      el.className = 'pointer-events-auto px-4 py-2.5 rounded-xl text-xs font-semibold shadow-lg transition-opacity duration-300 ' + bg;
+      el.textContent = message;
+      wrap.appendChild(el);
+      setTimeout(function() {
+        el.style.opacity = '0';
+        setTimeout(function() { el.remove(); }, 320);
+      }, 2800);
+    };
+
+    // Mobile-native Web Share API helper (attaches PDF file on supported phones!)
+    window.asShareDocument = async function(opts) {
+      var title = (opts && opts.title) || document.title;
+      var text = (opts && opts.text) || '';
+      var shareUrl = (opts && opts.url) ? new URL(opts.url, window.location.origin).href : window.location.href;
+      var pdfUrl = opts && opts.pdfUrl ? new URL(opts.pdfUrl, window.location.origin).href : '';
+      var filename = (opts && opts.filename) || 'document.pdf';
+
+      try {
+        if (navigator.share) {
+          if (pdfUrl && navigator.canShare) {
+            try {
+              window.asToast('Preparing document to share…');
+              var resp = await fetch(pdfUrl, { credentials: 'same-origin' });
+              if (resp.ok) {
+                var blob = await resp.blob();
+                var file = new File([blob], filename, { type: blob.type || 'application/pdf' });
+                if (navigator.canShare({ files: [file] })) {
+                  await navigator.share({ title: title, text: text, files: [file] });
+                  return;
+                }
+              }
+            } catch (_fileErr) {
+              // Fall back to link sharing below
+            }
+          }
+          await navigator.share({ title: title, text: text, url: shareUrl });
+          return;
+        }
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+
+      // Desktop / non-Web-Share fallback: copy link & text cleanly
+      var copyPayload = (text ? text + '\n' : '') + (pdfUrl || shareUrl);
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(copyPayload);
+          window.asToast('Share link copied to clipboard');
+          return;
+        }
+      } catch (_clipErr) {
+        // Fallback textarea copy
+      }
+      var ta = document.createElement('textarea');
+      ta.value = copyPayload;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        window.asToast('Share link copied to clipboard');
+      } catch (_e) {
+        window.asToast('Copy link from address bar to share', 'warning');
+      }
+      ta.remove();
+    };
+
+    document.addEventListener('click', function(e) {
+      var btn = e.target.closest('.js-share-doc');
+      if (!btn) return;
+      e.preventDefault();
+      window.asShareDocument({
+        title: btn.dataset.title || 'ArchSpace Document',
+        text: btn.dataset.text || '',
+        url: btn.dataset.url || '',
+        pdfUrl: btn.dataset.pdfUrl || '',
+        filename: btn.dataset.filename || 'document.pdf'
+      });
+    });
+
+    // Notification Center (Alerts + Recent Activity, backed by server per-account dismissal)
+    var _notifCache = null;
+    var _notifTab = 'alerts';
+
+    function escapeHtml(s) {
+      return String(s || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function renderNotifBody() {
+      var body = document.getElementById('notifBody');
+      if (!body || !_notifCache) return;
+      var items = _notifTab === 'alerts' ? (_notifCache.alerts || []) : (_notifCache.activity || []);
+      if (!items.length) {
+        body.innerHTML = '<div class="py-10 text-center text-sm text-slate-400">' +
+          (_notifTab === 'alerts' ? 'You’re all caught up — no unread notifications.' : 'No unread activity.') +
+          '</div>';
+        return;
+      }
+      var html = '<div class="space-y-1.5">';
+      items.forEach(function(item) {
+        var dot = item.severity === 'danger'
+          ? 'bg-red-500'
+          : item.severity === 'warning'
+          ? 'bg-amber-500'
+          : item.severity === 'info'
+          ? 'bg-blue-500'
+          : 'bg-slate-400';
+        var bg = item.severity === 'danger'
+          ? 'hover:bg-red-50/70 dark:hover:bg-red-950/30 border-red-100 dark:border-red-900/40'
+          : item.severity === 'warning'
+          ? 'hover:bg-amber-50/70 dark:hover:bg-amber-950/30 border-amber-100 dark:border-amber-900/40'
+          : 'hover:bg-slate-50 dark:hover:bg-slate-800/60 border-slate-100 dark:border-slate-800';
+        html += '<a href="' + escapeHtml(item.href) + '" class="flex items-start gap-3 p-3 rounded-xl border transition-colors ' + bg + '">' +
+          '<span class="w-2.5 h-2.5 rounded-full mt-1.5 shrink-0 ' + dot + '"></span>' +
+          '<div class="min-w-0 flex-1">' +
+            '<p class="text-sm font-semibold text-slate-900 leading-snug">' + escapeHtml(item.title) + '</p>' +
+            '<p class="text-xs text-slate-500 mt-0.5 leading-snug">' + escapeHtml(item.subtitle) + '</p>' +
+          '</div>' +
+        '</a>';
+      });
+      html += '</div>';
+      body.innerHTML = html;
+    }
+
+    function switchNotifTab(tab) {
+      _notifTab = tab;
+      var aBtn = document.getElementById('notifTabAlerts');
+      var bBtn = document.getElementById('notifTabActivity');
+      var activeCls = 'px-3 py-2 text-xs font-semibold border-b-2 border-[#1D3557] text-[#1D3557] dark:border-blue-400 dark:text-blue-400 -mb-px';
+      var idleCls = 'px-3 py-2 text-xs font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800 -mb-px';
+      if (aBtn) aBtn.className = tab === 'alerts' ? activeCls : idleCls;
+      if (bBtn) bBtn.className = tab === 'activity' ? activeCls : idleCls;
+      renderNotifBody();
+    }
+
+    function updateNotifBadges(count) {
+      document.querySelectorAll('.js-notif-badge').forEach(function(el) {
+        if (!count || count <= 0) {
+          el.textContent = '0';
+          el.classList.add('hidden');
+        } else {
+          el.textContent = count > 99 ? '99+' : String(count);
+          el.classList.remove('hidden');
+        }
+      });
+    }
+
+    function openNotifPanel() {
+      var panel = document.getElementById('notifPanel');
+      if (!panel) return;
+      panel.classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
+      fetch('/api/notifications', { credentials: 'same-origin' })
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+          _notifCache = data;
+          updateNotifBadges(data.alert_count || 0);
+          var sub = document.getElementById('notifSubtitle');
+          if (sub) {
+            sub.textContent = data.alert_count > 0
+              ? data.alert_count + ' item' + (data.alert_count === 1 ? '' : 's') + ' needing attention'
+              : 'All caught up — no unread notifications';
+          }
+          if (!data.alert_count && (data.activity || []).length) {
+            switchNotifTab('activity');
+          } else {
+            switchNotifTab(_notifTab);
+          }
+        })
+        .catch(function() {
+          var body = document.getElementById('notifBody');
+          if (body) body.innerHTML = '<p class="text-sm text-slate-400 text-center py-8">Could not load updates.</p>';
+        });
+    }
+
+    function closeNotifPanel() {
+      var panel = document.getElementById('notifPanel');
+      if (panel) panel.classList.add('hidden');
+      document.body.style.overflow = '';
+    }
+
+    function markNotifsSeen() {
+      var btn = document.getElementById('notifClearBtn');
+      if (btn) btn.disabled = true;
+      fetch('/api/notifications/clear', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'X-Requested-With': 'fetch' }
+      })
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+          if (!data || !data.ok) {
+            window.asToast('Could not clear notifications', 'error');
+            return;
+          }
+          _notifCache = data;
+          updateNotifBadges(data.alert_count || 0);
+          var sub = document.getElementById('notifSubtitle');
+          if (sub) sub.textContent = 'All caught up — no unread notifications';
+          renderNotifBody();
+          window.asToast('All notifications cleared');
+        })
+        .catch(function() {
+          window.asToast('Could not clear notifications', 'error');
+        })
+        .finally(function() {
+          if (btn) btn.disabled = false;
+        });
+    }
+
+    applyThemeIcons();
+    applyFinancialIcons();
+  </script>
+</body>
+</html>

@@ -1,0 +1,119 @@
+<%- include('../partials/header', { pageTitle: 'Email & WhatsApp · Settings' }) %>
+
+<h1 class="font-display text-2xl font-bold text-slate-900 mb-4">Settings</h1>
+<%- include('../partials/admin_subnav') %>
+
+<form id="comm-form" action="/admin/communications" method="POST" enctype="multipart/form-data" class="space-y-6">
+
+  <section class="as-card p-5 sm:p-6">
+    <div class="flex items-center justify-between gap-2 border-b border-slate-200 pb-3 mb-3">
+      <h2 class="text-sm font-bold text-slate-900">Email (SMTP)</h2>
+      <% if (email_configured) { %>
+      <span class="px-2.5 py-0.5 rounded-md border border-emerald-300 bg-emerald-50 text-emerald-700 text-[11px] font-semibold">Configured</span>
+      <% } else { %>
+      <span class="px-2.5 py-0.5 rounded-md border border-amber-300 bg-amber-50 text-amber-700 text-[11px] font-semibold">Not configured</span>
+      <% } %>
+    </div>
+    <p class="text-xs text-slate-500 mb-4 leading-relaxed">
+      Enables sending Quotations, Bills, Payment Receipts, and Project Files directly to clients (CC'd to your company email).
+      Gmail users: use an <a href="https://myaccount.google.com/apppasswords" target="_blank" class="text-blue-600 underline font-medium">App Password</a>.
+    </p>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+      <div>
+        <div class="flex items-center justify-between mb-1">
+          <label class="font-semibold text-slate-600">SMTP Host</label>
+          <button type="button" onclick="document.getElementById('smtp_host').value='smtp.gmail.com'; document.getElementById('smtp_port').value='587'; checkGmailHost();" class="text-[11px] text-blue-600 font-semibold hover:underline">Use Gmail defaults</button>
+        </div>
+        <input type="text" id="smtp_host" name="smtp_host" value="<%= config.smtp_host || '' %>" placeholder="smtp.gmail.com" oninput="checkGmailHost()" class="w-full px-3 py-2 border rounded-lg text-sm">
+        <p id="gmail_hint" class="hidden text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mt-2 leading-relaxed">
+          Gmail requires a 16-character <strong>App Password</strong> (not your regular Gmail password). Turn on 2-Step Verification and generate one at
+          <a href="https://myaccount.google.com/apppasswords" target="_blank" class="underline font-semibold">myaccount.google.com/apppasswords</a>.
+        </p>
+      </div>
+      <div><label class="font-semibold text-slate-600 block mb-1">SMTP Port</label><input type="number" id="smtp_port" name="smtp_port" value="<%= config.smtp_port || '587' %>" class="w-full px-3 py-2 border rounded-lg text-sm"></div>
+      <div><label class="font-semibold text-slate-600 block mb-1">SMTP Username</label><input type="text" name="smtp_username" value="<%= config.smtp_username || '' %>" autocomplete="off" class="w-full px-3 py-2 border rounded-lg text-sm"></div>
+      <div><label class="font-semibold text-slate-600 block mb-1">SMTP Password <span class="text-slate-400 font-normal">(blank keeps current)</span></label><input type="password" name="smtp_password" autocomplete="new-password" placeholder="••••••••" class="w-full px-3 py-2 border rounded-lg text-sm"></div>
+      <div><label class="font-semibold text-slate-600 block mb-1">"From" Email <span class="text-slate-400 font-normal">(defaults to Company Email)</span></label><input type="email" name="smtp_from_email" value="<%= config.smtp_from_email || '' %>" class="w-full px-3 py-2 border rounded-lg text-sm"></div>
+      <div class="flex items-end pb-1">
+        <label class="flex items-center gap-2.5 cursor-pointer text-sm text-slate-700 font-medium">
+          <input type="checkbox" name="smtp_use_tls" <%= config.smtp_use_tls !== '0' ? 'checked' : '' %> class="w-4 h-4 rounded">
+          <span>Use STARTTLS (recommended)</span>
+        </label>
+      </div>
+    </div>
+
+    <div class="border-t border-slate-200 mt-5 pt-4">
+      <h3 class="text-xs font-bold text-slate-700 uppercase tracking-wide mb-1.5">Email Logo</h3>
+      <p class="text-xs text-slate-500 mb-3">Inline header logo for outgoing emails. Falls back to your Company Logo if unset.</p>
+      <% if (email_logo_exists) { %><img id="email_logo_preview" src="/assets/email-logo" class="h-14 mb-3 border border-slate-200 rounded-lg p-1.5 bg-white"><% } %>
+      <input type="file" name="email_logo_file" accept="image/*" class="block w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-slate-100 file:font-semibold">
+      <% if (email_logo_exists) { %>
+      <button type="button" onclick="removeAsset('/admin/communications/email-logo/delete')" class="as-btn-danger-ghost mt-2">Remove email logo</button>
+      <% } %>
+    </div>
+  </section>
+
+  <section class="as-card p-5 sm:p-6">
+    <div class="flex items-center justify-between gap-2 border-b border-slate-200 pb-3 mb-3">
+      <h2 class="text-sm font-bold text-slate-900">WhatsApp (Cloud API)</h2>
+      <% if (whatsapp_configured) { %>
+      <span class="px-2.5 py-0.5 rounded-md border border-emerald-300 bg-emerald-50 text-emerald-700 text-[11px] font-semibold">Configured</span>
+      <% } else { %>
+      <span class="px-2.5 py-0.5 rounded-md border border-amber-300 bg-amber-50 text-amber-700 text-[11px] font-semibold">Not configured</span>
+      <% } %>
+    </div>
+    <p class="text-xs text-slate-500 mb-4 leading-relaxed">
+      Uses Meta's official <a href="https://developers.facebook.com/docs/whatsapp/cloud-api/get-started" target="_blank" class="text-blue-600 underline font-medium">WhatsApp Cloud API</a>.
+      Copy the Phone Number ID and permanent access token from your <a href="https://developers.facebook.com/apps" target="_blank" class="text-blue-600 underline font-medium">Meta developer console</a>.
+    </p>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+      <div><label class="font-semibold text-slate-600 block mb-1">Phone Number ID</label><input type="text" name="whatsapp_phone_number_id" value="<%= config.whatsapp_phone_number_id || '' %>" placeholder="e.g. 109876543210123" class="w-full px-3 py-2 border rounded-lg text-sm"></div>
+      <div><label class="font-semibold text-slate-600 block mb-1">Access Token <span class="text-slate-400 font-normal">(blank keeps current)</span></label><input type="password" name="whatsapp_access_token" autocomplete="new-password" placeholder="••••••••••••••••" class="w-full px-3 py-2 border rounded-lg text-sm"></div>
+    </div>
+  </section>
+
+  <button type="submit" class="as-btn-primary w-full sm:w-auto sm:px-8 py-3">Save Email &amp; WhatsApp Settings</button>
+</form>
+
+<div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-6">
+  <div class="as-card p-5">
+    <h3 class="text-sm font-bold text-slate-900 border-b border-slate-200 pb-2.5 mb-3">Send Test Email</h3>
+    <form action="/admin/test-email" method="POST" class="flex flex-col sm:flex-row gap-2">
+      <input type="email" name="test_email" required placeholder="recipient@example.com" class="px-3 py-2 border rounded-lg text-sm flex-1 min-w-0">
+      <button type="submit" class="as-btn-secondary shrink-0">Send Test</button>
+    </form>
+    <p class="text-[11px] text-slate-400 mt-2">Save SMTP settings above before testing.</p>
+  </div>
+  <div class="as-card p-5">
+    <h3 class="text-sm font-bold text-slate-900 border-b border-slate-200 pb-2.5 mb-3">Send Test WhatsApp</h3>
+    <form action="/admin/test-whatsapp" method="POST" class="flex flex-col sm:flex-row gap-2">
+      <input type="text" name="test_number" required placeholder="919876543210" class="px-3 py-2 border rounded-lg text-sm flex-1 min-w-0">
+      <button type="submit" class="as-btn-secondary shrink-0">Send Test</button>
+    </form>
+    <p class="text-[11px] text-slate-400 mt-2">Include country code, no spaces or '+'.</p>
+  </div>
+</div>
+
+<script>
+  function checkGmailHost() {
+    var host = document.getElementById('smtp_host').value.trim().toLowerCase();
+    var hint = document.getElementById('gmail_hint');
+    hint.classList.toggle('hidden', !host.includes('gmail'));
+  }
+  document.addEventListener('DOMContentLoaded', checkGmailHost);
+
+  function removeAsset(deleteUrl) {
+    window.asConfirm({
+      title: 'Remove email logo',
+      message: 'Remove the uploaded inline email logo?',
+      confirmLabel: 'Remove',
+      danger: true
+    }).then(function(ok) {
+      if (!ok) return;
+      fetch(deleteUrl, { method: 'POST', headers: { 'X-Requested-With': 'fetch' } })
+        .then(function() { window.location.reload(); })
+        .catch(function() { window.location.reload(); });
+    });
+  }
+</script>
+<%- include('../partials/footer') %>

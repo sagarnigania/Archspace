@@ -1,0 +1,474 @@
+<%- include('../partials/header', { pageTitle: 'Team & Permissions · ArchSpace' }) %>
+
+<div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-5">
+  <div>
+    <h1 class="font-display text-2xl font-bold text-slate-900">Team &amp; Permissions</h1>
+    <p class="text-sm text-slate-500 mt-0.5">Assign module-wise access so each team member only sees what they need.</p>
+  </div>
+  <div class="flex items-center gap-2">
+    <a href="/team/activity" class="as-btn-secondary">Activity Log</a>
+    <button type="button" onclick="openAddUserModal()" class="as-btn-primary">
+      <%- include('../partials/icons', { icon: 'plus', cls: 'w-4 h-4' }) %>
+      <span>Add User</span>
+    </button>
+  </div>
+</div>
+
+<!-- Role Presets Overview -->
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-6 text-xs">
+  <div class="as-card p-4">
+    <div class="flex items-center gap-2 mb-1">
+      <span class="text-blue-600"><%- include('../partials/icons', { icon: 'shield', cls: 'w-4 h-4' }) %></span>
+      <p class="font-bold text-slate-900">Administrator</p>
+    </div>
+    <p class="text-slate-500 leading-relaxed">Full studio control including Team, Settings, Backups, Approvals &amp; Reports.</p>
+  </div>
+  <div class="as-card p-4">
+    <p class="font-bold text-slate-900 mb-1">Quotation Only</p>
+    <p class="text-slate-500 leading-relaxed">Create &amp; manage Quotations with read-only access to the Client directory.</p>
+  </div>
+  <div class="as-card p-4">
+    <p class="font-bold text-slate-900 mb-1">Billing &amp; Accounts</p>
+    <p class="text-slate-500 leading-relaxed">Manage Bills, Receipts &amp; Reminders, plus view Clients and Financial Reports.</p>
+  </div>
+  <div class="as-card p-4">
+    <p class="font-bold text-slate-900 mb-1">Custom Module-Wise</p>
+    <p class="text-slate-500 leading-relaxed">Choose <strong>None</strong>, <strong>View</strong>, or <strong>R/W</strong> independently for every module.</p>
+  </div>
+</div>
+
+<%
+function chipClass(level) {
+  if (level === 'write') return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+  if (level === 'read') return 'bg-blue-50 text-blue-700 border-blue-200';
+  return 'bg-slate-100 text-slate-400 border-slate-200';
+}
+function chipSuffix(level) {
+  if (level === 'write') return 'R/W';
+  if (level === 'read') return 'View';
+  return 'Off';
+}
+function accountInitials(name) {
+  var parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return 'U';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
+%>
+
+<!-- Mobile Cards (< md) -->
+<div class="md:hidden space-y-3">
+  <% if (accounts_list && accounts_list.length) { %>
+    <% accounts_list.forEach(function(a) { %>
+    <div class="as-card p-4 space-y-3">
+      <div class="flex items-start justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-10 h-10 rounded-xl bg-[#1D3557]/10 text-[#1D3557] dark:bg-blue-500/20 dark:text-blue-300 font-bold text-xs flex items-center justify-center shrink-0"><%= accountInitials(a.full_name) %></div>
+          <div class="min-w-0">
+            <p class="text-sm font-bold text-slate-900 truncate"><%= a.full_name %><% if (a.account_id === session.account_id) { %> <span class="text-xs font-normal text-slate-400">(you)</span><% } %></p>
+            <p class="text-xs text-slate-500 font-mono truncate"><%= a.username %> · <%= a.account_id %></p>
+          </div>
+        </div>
+        <% if (a.status === 'active') { %>
+        <span class="px-2 py-0.5 rounded-md border border-emerald-300 bg-emerald-50 text-emerald-700 text-[10.5px] font-semibold shrink-0">Active</span>
+        <% } else { %>
+        <span class="px-2 py-0.5 rounded-md border border-slate-300 bg-slate-100 text-slate-500 text-[10.5px] font-semibold shrink-0">Disabled</span>
+        <% } %>
+      </div>
+
+      <div>
+        <p class="text-[11px] font-semibold text-slate-600 mb-1.5"><%= a.role === 'admin' ? 'Administrator · All Modules' : a.perm_summary.label %></p>
+        <div class="flex flex-wrap gap-1.5">
+          <% if (a.role === 'admin') { %>
+          <span class="px-2 py-0.5 rounded-md border text-[10.5px] font-semibold bg-amber-50 text-amber-800 border-amber-200">Full Admin Access</span>
+          <% } else if (a.perm_summary.chips && a.perm_summary.chips.length) { %>
+            <% a.perm_summary.chips.forEach(function(c) { %>
+            <span class="px-2 py-0.5 rounded-md border text-[10.5px] font-semibold <%= chipClass(c.level) %>"><%= c.label %>: <%= chipSuffix(c.level) %></span>
+            <% }); %>
+          <% } else { %>
+          <span class="px-2 py-0.5 rounded-md border text-[10.5px] font-semibold bg-red-50 text-red-700 border-red-200">No module access</span>
+          <% } %>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
+        <button type="button"
+          class="as-btn-secondary py-1.5 px-3 text-xs min-h-[38px] js-edit-perms"
+          data-aid="<%= a.account_id %>"
+          data-name="<%= a.full_name %>"
+          data-username="<%= a.username %>"
+          data-preset="<%= a.preset_key %>"
+          data-is-self="<%= a.account_id === session.account_id ? '1' : '0' %>"
+          data-perms='<%- JSON.stringify(a.perms) %>'>
+          <%- include('../partials/icons', { icon: 'shield', cls: 'w-3.5 h-3.5' }) %>
+          <span>Permissions</span>
+        </button>
+        <button type="button" onclick="document.getElementById('reset_m_<%= a.account_id %>').classList.toggle('hidden')" class="as-btn-secondary py-1.5 px-3 text-xs min-h-[38px]">Reset PW</button>
+        <% if (a.account_id !== session.account_id) { %>
+        <form action="/team/<%= a.account_id %>/toggle-status" method="POST" data-confirm="<%= a.status === 'active' ? 'Disable' : 'Enable' %> account <%= a.username %>?" data-confirm-title="Change status">
+          <button class="as-btn-secondary py-1.5 px-3 text-xs min-h-[38px]"><%= a.status === 'active' ? 'Disable' : 'Enable' %></button>
+        </form>
+        <form action="/team/<%= a.account_id %>/delete" method="POST" data-confirm="Delete account <%= a.username %> permanently?" data-confirm-title="Delete account" data-confirm-label="Delete">
+          <button class="as-btn-danger-ghost" aria-label="Delete"><%- include('../partials/icons', { icon: 'trash', cls: 'w-4 h-4' }) %></button>
+        </form>
+        <% } %>
+      </div>
+
+      <div id="reset_m_<%= a.account_id %>" class="hidden bg-amber-50 border border-amber-200 rounded-lg p-3">
+        <form action="/team/<%= a.account_id %>/reset-password" method="POST" class="flex flex-col gap-2">
+          <input type="password" name="new_password" required minlength="6" placeholder="New password (min 6 chars)" class="w-full px-3 py-2 border rounded-lg text-sm">
+          <div class="flex gap-2">
+            <button type="submit" class="as-btn-primary flex-1 text-xs">Save Password</button>
+            <button type="button" onclick="document.getElementById('reset_m_<%= a.account_id %>').classList.add('hidden')" class="as-btn-secondary text-xs">Cancel</button>
+          </div>
+        </form>
+      </div>
+    </div>
+    <% }); %>
+  <% } else { %>
+    <div class="as-card p-8 text-center text-sm text-slate-400">No staff accounts yet.</div>
+  <% } %>
+</div>
+
+<!-- Desktop Table (md+) -->
+<div class="hidden md:block as-card overflow-hidden">
+  <div class="as-table-wrap">
+    <table class="w-full text-left text-xs text-slate-600">
+      <thead>
+        <tr>
+          <th class="px-5 py-3">Member</th>
+          <th class="px-4 py-3">Username</th>
+          <th class="px-4 py-3">Role / Module Access</th>
+          <th class="px-4 py-3">Status</th>
+          <th class="px-4 py-3">Last Login</th>
+          <th class="px-5 py-3 text-right">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% if (accounts_list && accounts_list.length) { %>
+          <% accounts_list.forEach(function(a) { %>
+          <tr>
+            <td class="px-5 py-3.5">
+              <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-lg bg-[#1D3557]/10 text-[#1D3557] dark:bg-blue-500/20 dark:text-blue-300 font-bold text-[11px] flex items-center justify-center shrink-0"><%= accountInitials(a.full_name) %></div>
+                <div>
+                  <p class="font-semibold text-slate-900"><%= a.full_name %><% if (a.account_id === session.account_id) { %> <span class="text-[10px] text-slate-400 font-normal">(you)</span><% } %></p>
+                  <p class="font-mono text-[10.5px] text-blue-600"><%= a.account_id %></p>
+                </div>
+              </div>
+            </td>
+            <td class="px-4 py-3.5">
+              <span class="font-medium text-slate-800"><%= a.username %></span>
+              <% if (a.email) { %><span class="block text-slate-400 text-[11px]"><%= a.email %></span><% } %>
+            </td>
+            <td class="px-4 py-3.5 max-w-xs">
+              <p class="font-semibold text-slate-800 mb-1"><%= a.role === 'admin' ? 'Administrator' : a.perm_summary.label %></p>
+              <div class="flex flex-wrap gap-1">
+                <% if (a.role === 'admin') { %>
+                <span class="px-2 py-0.5 rounded-md border text-[10px] font-semibold bg-amber-50 text-amber-800 border-amber-200">Full Studio &amp; Admin Access</span>
+                <% } else if (a.perm_summary.chips && a.perm_summary.chips.length) { %>
+                  <% a.perm_summary.chips.forEach(function(c) { %>
+                  <span class="px-1.5 py-0.5 rounded border text-[10px] font-semibold <%= chipClass(c.level) %>"><%= c.label %>: <%= chipSuffix(c.level) %></span>
+                  <% }); %>
+                <% } else { %>
+                <span class="px-2 py-0.5 rounded-md border text-[10px] font-semibold bg-red-50 text-red-700 border-red-200">No module access</span>
+                <% } %>
+              </div>
+            </td>
+            <td class="px-4 py-3.5 whitespace-nowrap">
+              <% if (a.status === 'active') { %>
+              <span class="px-2 py-0.5 rounded-md border border-emerald-300 bg-emerald-50 text-emerald-700 text-[10.5px] font-semibold">Active</span>
+              <% } else { %>
+              <span class="px-2 py-0.5 rounded-md border border-slate-300 bg-slate-100 text-slate-500 text-[10.5px] font-semibold">Disabled</span>
+              <% } %>
+            </td>
+            <td class="px-4 py-3.5 text-slate-400 tabular-nums whitespace-nowrap"><%= a.last_login_at ? a.last_login_at.slice(0, 16).replace('T', ' ') : 'Never' %></td>
+            <td class="px-5 py-3.5">
+              <div class="flex gap-1.5 justify-end items-center">
+                <button type="button"
+                  class="as-btn-secondary py-1.5 px-2.5 text-[11px] min-h-[32px] js-edit-perms"
+                  data-aid="<%= a.account_id %>"
+                  data-name="<%= a.full_name %>"
+                  data-username="<%= a.username %>"
+                  data-preset="<%= a.preset_key %>"
+                  data-is-self="<%= a.account_id === session.account_id ? '1' : '0' %>"
+                  data-perms='<%- JSON.stringify(a.perms) %>'>
+                  <%- include('../partials/icons', { icon: 'shield', cls: 'w-3.5 h-3.5' }) %>
+                  <span>Access</span>
+                </button>
+                <button type="button" onclick="document.getElementById('reset_<%= a.account_id %>').classList.toggle('hidden')" class="bg-amber-500 hover:bg-amber-600 text-white text-[10.5px] font-semibold py-1.5 px-2.5 rounded-md">Reset PW</button>
+                <% if (a.account_id !== session.account_id) { %>
+                <form action="/team/<%= a.account_id %>/toggle-status" method="POST" class="inline" data-confirm="<%= a.status === 'active' ? 'Disable' : 'Enable' %> account <%= a.username %>?" data-confirm-title="Change account status">
+                  <button class="<%= a.status === 'active' ? 'bg-slate-600 hover:bg-slate-700' : 'bg-emerald-600 hover:bg-emerald-700' %> text-white text-[10.5px] font-semibold py-1.5 px-2.5 rounded-md"><%= a.status === 'active' ? 'Disable' : 'Enable' %></button>
+                </form>
+                <form action="/team/<%= a.account_id %>/delete" method="POST" class="inline" data-confirm="Delete account <%= a.username %> permanently?" data-confirm-title="Delete account" data-confirm-label="Delete">
+                  <button class="text-red-600 hover:bg-red-50 p-1.5 rounded-md" title="Delete"><%- include('../partials/icons', { icon: 'trash', cls: 'w-3.5 h-3.5' }) %></button>
+                </form>
+                <% } %>
+              </div>
+            </td>
+          </tr>
+          <tr id="reset_<%= a.account_id %>" class="hidden bg-amber-50">
+            <td colspan="6" class="px-5 py-3">
+              <form action="/team/<%= a.account_id %>/reset-password" method="POST" class="flex flex-wrap items-center gap-2">
+                <span class="text-xs font-semibold text-amber-800">Reset password for <%= a.username %>:</span>
+                <input type="password" name="new_password" required minlength="6" placeholder="New password (min 6 chars)" class="px-2.5 py-1.5 border rounded-md text-xs w-56">
+                <button type="submit" class="bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold py-1.5 px-3 rounded-md">Save</button>
+                <button type="button" onclick="document.getElementById('reset_<%= a.account_id %>').classList.add('hidden')" class="text-xs text-slate-600 font-medium px-2">Cancel</button>
+              </form>
+            </td>
+          </tr>
+          <% }); %>
+        <% } else { %>
+          <tr><td colspan="6" class="px-5 py-10 text-center text-sm text-slate-400">No staff accounts yet.</td></tr>
+        <% } %>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Add User Modal -->
+<div id="add_modal" class="hidden as-modal-backdrop" onclick="if(event.target===this) closeTeamModal('add_modal');">
+  <div class="as-modal-panel sm:max-w-2xl">
+    <div class="as-sheet-handle"></div>
+    <div class="flex justify-between items-center px-5 py-4 border-b border-slate-200">
+      <div>
+        <h3 class="text-base font-bold text-slate-900">Add Team Member</h3>
+        <p class="text-xs text-slate-500 mt-0.5">Pick a preset role or customize module permissions below.</p>
+      </div>
+      <button type="button" onclick="closeTeamModal('add_modal')" aria-label="Close" class="w-9 h-9 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+        <%- include('../partials/icons', { icon: 'close', cls: 'w-5 h-5' }) %>
+      </button>
+    </div>
+    <form action="/team/create" method="POST" class="p-5 sm:p-6 space-y-5 text-xs" id="addUserForm">
+      <input type="hidden" name="use_custom_matrix" id="add_use_custom" value="1">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+        <div>
+          <label class="font-semibold text-slate-700 block mb-1">Full Name <span class="text-red-500">*</span></label>
+          <input type="text" name="full_name" required class="w-full px-3 py-2 border rounded-lg text-sm" placeholder="e.g. Priya Sharma">
+        </div>
+        <div>
+          <label class="font-semibold text-slate-700 block mb-1">Username <span class="text-red-500">*</span></label>
+          <input type="text" name="username" required class="w-full px-3 py-2 border rounded-lg text-sm" placeholder="e.g. priya.s">
+        </div>
+        <div>
+          <label class="font-semibold text-slate-700 block mb-1">Email</label>
+          <input type="email" name="email" class="w-full px-3 py-2 border rounded-lg text-sm" placeholder="priya@studio.com">
+        </div>
+        <div>
+          <label class="font-semibold text-slate-700 block mb-1">Password <span class="text-red-500">*</span></label>
+          <input type="password" name="password" required minlength="6" placeholder="Min 6 characters" class="w-full px-3 py-2 border rounded-lg text-sm">
+        </div>
+      </div>
+
+      <div class="border-t border-slate-200 pt-4">
+        <label class="font-semibold text-slate-700 block mb-1.5">Role Preset</label>
+        <select name="preset" id="add_preset" class="w-full px-3 py-2.5 border rounded-lg text-sm font-medium">
+          <% role_presets.forEach(function(p) { %>
+          <option value="<%= p.key %>" <%= p.key === 'quotation_manager' ? 'selected' : '' %>><%= p.label %> — <%= p.description %></option>
+          <% }); %>
+        </select>
+      </div>
+
+      <div id="add_admin_note" class="hidden rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-800">
+        <strong>Administrator:</strong> Full access to every module, approvals, team management, settings, templates, and backups.
+      </div>
+
+      <div id="add_matrix_wrap" class="border border-slate-200 rounded-xl overflow-hidden">
+        <div class="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+          <span class="font-bold text-slate-700">Module Permissions</span>
+          <span class="text-[11px] text-slate-400">None · View · Read &amp; Write</span>
+        </div>
+        <div class="divide-y divide-slate-100">
+          <% rbac_modules.forEach(function(m) { %>
+          <div class="px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div class="min-w-0">
+              <p class="font-semibold text-slate-800 text-xs"><%= m.label %></p>
+              <p class="text-[11px] text-slate-400"><%= m.description %></p>
+            </div>
+            <select name="perm_<%= m.key %>" data-matrix-prefix="add" data-mod="<%= m.key %>" class="px-2.5 py-1.5 border rounded-lg text-xs font-semibold shrink-0 sm:w-36 bg-white">
+              <option value="none">No Access</option>
+              <option value="read">View Only</option>
+              <% if (!m.readOnlyOnly) { %>
+              <option value="write">Read &amp; Write</option>
+              <% } %>
+            </select>
+          </div>
+          <% }); %>
+        </div>
+      </div>
+
+      <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-1">
+        <button type="button" onclick="closeTeamModal('add_modal')" class="as-btn-secondary w-full sm:w-auto">Cancel</button>
+        <button type="submit" class="as-btn-primary w-full sm:w-auto px-6">Create Account</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Edit Permissions Modal -->
+<div id="edit_perms_modal" class="hidden as-modal-backdrop" onclick="if(event.target===this) closeTeamModal('edit_perms_modal');">
+  <div class="as-modal-panel sm:max-w-2xl">
+    <div class="as-sheet-handle"></div>
+    <div class="flex justify-between items-center px-5 py-4 border-b border-slate-200">
+      <div>
+        <h3 class="text-base font-bold text-slate-900">Edit Access · <span id="edit_perms_name">User</span></h3>
+        <p class="text-xs text-slate-500 mt-0.5 font-mono" id="edit_perms_username"></p>
+      </div>
+      <button type="button" onclick="closeTeamModal('edit_perms_modal')" aria-label="Close" class="w-9 h-9 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+        <%- include('../partials/icons', { icon: 'close', cls: 'w-5 h-5' }) %>
+      </button>
+    </div>
+    <form id="editPermsForm" method="POST" action="/team" class="p-5 sm:p-6 space-y-5 text-xs">
+      <input type="hidden" name="use_custom_matrix" id="edit_use_custom" value="1">
+      <div id="edit_self_warning" class="hidden rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-800">
+        This is your own administrator account. You cannot remove your own admin access.
+      </div>
+      <div>
+        <label class="font-semibold text-slate-700 block mb-1.5">Role Preset</label>
+        <select name="preset" id="edit_preset" class="w-full px-3 py-2.5 border rounded-lg text-sm font-medium">
+          <% role_presets.forEach(function(p) { %>
+          <option value="<%= p.key %>"><%= p.label %> — <%= p.description %></option>
+          <% }); %>
+        </select>
+      </div>
+
+      <div id="edit_admin_note" class="hidden rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-800">
+        <strong>Administrator:</strong> Full access to every module, approvals, team management, settings, templates, and backups.
+      </div>
+
+      <div id="edit_matrix_wrap" class="border border-slate-200 rounded-xl overflow-hidden">
+        <div class="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+          <span class="font-bold text-slate-700">Module Permissions</span>
+          <span class="text-[11px] text-slate-400">Changes apply immediately</span>
+        </div>
+        <div class="divide-y divide-slate-100">
+          <% rbac_modules.forEach(function(m) { %>
+          <div class="px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div class="min-w-0">
+              <p class="font-semibold text-slate-800 text-xs"><%= m.label %></p>
+              <p class="text-[11px] text-slate-400"><%= m.description %></p>
+            </div>
+            <select name="perm_<%= m.key %>" data-matrix-prefix="edit" data-mod="<%= m.key %>" class="px-2.5 py-1.5 border rounded-lg text-xs font-semibold shrink-0 sm:w-36 bg-white">
+              <option value="none">No Access</option>
+              <option value="read">View Only</option>
+              <% if (!m.readOnlyOnly) { %>
+              <option value="write">Read &amp; Write</option>
+              <% } %>
+            </select>
+          </div>
+          <% }); %>
+        </div>
+      </div>
+
+      <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-1">
+        <button type="button" onclick="closeTeamModal('edit_perms_modal')" class="as-btn-secondary w-full sm:w-auto">Cancel</button>
+        <button type="submit" id="edit_perms_submit" class="as-btn-primary w-full sm:w-auto px-6">Save Permissions</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+(function() {
+  var PRESETS = <%- JSON.stringify(role_presets.reduce(function(acc, p) { acc[p.key] = p.perms; return acc; }, {})) %>;
+
+  function applyPreset(prefix, key) {
+    var adminNote = document.getElementById(prefix + '_admin_note');
+    var matrixWrap = document.getElementById(prefix + '_matrix_wrap');
+    var useCustom = document.getElementById(prefix + '_use_custom');
+    if (key === 'admin') {
+      if (adminNote) adminNote.classList.remove('hidden');
+      if (matrixWrap) matrixWrap.classList.add('hidden');
+      if (useCustom) useCustom.value = '0';
+      return;
+    }
+    if (adminNote) adminNote.classList.add('hidden');
+    if (matrixWrap) matrixWrap.classList.remove('hidden');
+    if (useCustom) useCustom.value = '1';
+    if (key !== 'custom' && PRESETS[key]) {
+      var p = PRESETS[key];
+      document.querySelectorAll('select[data-matrix-prefix="' + prefix + '"]').forEach(function(sel) {
+        var mod = sel.getAttribute('data-mod');
+        if (p[mod]) sel.value = p[mod];
+      });
+    }
+  }
+
+  function wireMatrix(prefix) {
+    var presetSel = document.getElementById(prefix + '_preset');
+    if (presetSel) {
+      presetSel.addEventListener('change', function() {
+        applyPreset(prefix, this.value);
+      });
+    }
+    document.querySelectorAll('select[data-matrix-prefix="' + prefix + '"]').forEach(function(sel) {
+      sel.addEventListener('change', function() {
+        if (presetSel) presetSel.value = 'custom';
+        var useCustom = document.getElementById(prefix + '_use_custom');
+        if (useCustom) useCustom.value = '1';
+      });
+    });
+  }
+
+  window.openAddUserModal = function() {
+    var m = document.getElementById('add_modal');
+    if (!m) return;
+    applyPreset('add', document.getElementById('add_preset').value);
+    m.classList.remove('hidden');
+    document.body.style.overflow = 'hidden';
+  };
+
+  window.closeTeamModal = function(id) {
+    var m = document.getElementById(id);
+    if (m) m.classList.add('hidden');
+    document.body.style.overflow = '';
+  };
+
+  document.addEventListener('click', function(e) {
+    var btn = e.target.closest('.js-edit-perms');
+    if (!btn) return;
+    var aid = btn.getAttribute('data-aid');
+    var name = btn.getAttribute('data-name') || '';
+    var username = btn.getAttribute('data-username') || '';
+    var preset = btn.getAttribute('data-preset') || 'custom';
+    var isSelf = btn.getAttribute('data-is-self') === '1';
+    var perms = {};
+    try { perms = JSON.parse(btn.getAttribute('data-perms') || '{}'); } catch (_) {}
+
+    document.getElementById('edit_perms_name').textContent = name;
+    document.getElementById('edit_perms_username').textContent = username + ' · ' + aid;
+    document.getElementById('editPermsForm').action = '/team/' + encodeURIComponent(aid) + '/permissions';
+
+    var presetSel = document.getElementById('edit_preset');
+    presetSel.value = preset;
+    applyPreset('edit', preset);
+
+    if (preset !== 'admin') {
+      document.querySelectorAll('select[data-matrix-prefix="edit"]').forEach(function(sel) {
+        var mod = sel.getAttribute('data-mod');
+        if (perms[mod]) sel.value = perms[mod];
+      });
+    }
+
+    var selfWarn = document.getElementById('edit_self_warning');
+    var submitBtn = document.getElementById('edit_perms_submit');
+    presetSel.disabled = isSelf;
+    if (isSelf) {
+      selfWarn.classList.remove('hidden');
+      submitBtn.classList.add('hidden');
+    } else {
+      selfWarn.classList.add('hidden');
+      submitBtn.classList.remove('hidden');
+    }
+
+    document.getElementById('edit_perms_modal').classList.remove('hidden');
+    document.body.style.overflow = 'hidden';
+  });
+
+  wireMatrix('add');
+  wireMatrix('edit');
+  applyPreset('add', document.getElementById('add_preset').value);
+})();
+</script>
+<%- include('../partials/footer') %>

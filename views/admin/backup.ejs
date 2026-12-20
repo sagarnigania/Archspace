@@ -1,0 +1,311 @@
+<%- include('../partials/header', { pageTitle: 'Backup & Restore · Settings' }) %>
+
+<h1 class="font-display text-2xl font-bold text-slate-900 mb-4">Settings</h1>
+<%- include('../partials/admin_subnav') %>
+
+<style>
+  .gsi-material-button {
+    -moz-user-select: none;
+    -webkit-user-select: none;
+    -ms-user-select: none;
+    -webkit-appearance: none;
+    background-color: #FFFFFF;
+    border: 1px solid #747775;
+    border-radius: 20px;
+    box-sizing: border-box;
+    color: #1F1F1F;
+    cursor: pointer;
+    font-family: 'Instrument Sans', system-ui, -apple-system, sans-serif;
+    font-size: 14px;
+    font-weight: 500;
+    height: 40px;
+    letter-spacing: 0.25px;
+    outline: none;
+    overflow: hidden;
+    padding: 0 16px 0 12px;
+    position: relative;
+    text-align: center;
+    transition: background-color 0.2s, border-color 0.2s, box-shadow 0.2s;
+    vertical-align: middle;
+    white-space: nowrap;
+    width: auto;
+    max-width: 100%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .gsi-material-button:hover:not(:disabled) {
+    box-shadow: 0 1px 2px 0 rgba(60,64,67,.30), 0 1px 3px 1px rgba(60,64,67,.15);
+    background-color: #F8F9FA;
+  }
+  .gsi-material-button:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+  .gsi-material-button .gsi-material-button-content-wrapper {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    justify-content: center;
+  }
+  .gsi-material-button .gsi-material-button-icon {
+    height: 18px;
+    width: 18px;
+    min-width: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  html.dark .gsi-material-button {
+    background-color: #131314;
+    border-color: #8E918F;
+    color: #E3E3E3;
+  }
+  html.dark .gsi-material-button:hover:not(:disabled) {
+    background-color: #1F2224;
+  }
+</style>
+
+<!-- Google Drive Cloud Backup & Auto-Backup -->
+<section class="as-card p-5 sm:p-6 mb-6">
+  <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 border-b border-slate-200 pb-4 mb-5">
+    <div class="flex items-start gap-3">
+      <div class="w-10 h-10 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center shrink-0">
+        <svg class="w-5 h-5" viewBox="0 0 87.3 78" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <path d="m6.6 66.85 3.85 6.65c.8 1.4 1.95 2.5 3.3 3.3l13.75-23.8h-27.5c0 1.55.4 3.1 1.2 4.5z" fill="#0066da"/>
+          <path d="m43.65 25-13.75-23.8c-1.35.8-2.5 1.9-3.3 3.3l-25.4 44a9.06 9.06 0 0 0 -1.2 4.5h27.5z" fill="#00ac47"/>
+          <path d="m73.55 76.8c1.35-.8 2.5-1.9 3.3-3.3l1.6-2.75 7.65-13.25c.8-1.4 1.2-2.95 1.2-4.5h-27.502l5.852 11.5z" fill="#ea4335"/>
+          <path d="m43.65 25 13.75-23.8c-1.35-.8-2.9-1.2-4.5-1.2h-18.5c-1.6 0-3.15.45-4.5 1.2z" fill="#00832d"/>
+          <path d="m59.8 53h-32.3l-13.75 23.8c1.35.8 2.9 1.2 4.5 1.2h50.8c1.6 0 3.15-.45 4.5-1.2z" fill="#2684fc"/>
+          <path d="m73.4 26.5-12.7-22c-.8-1.4-1.95-2.5-3.3-3.3l-13.75 23.8 16.15 28h27.45c0-1.55-.4-3.1-1.2-4.5z" fill="#ffba00"/>
+        </svg>
+      </div>
+      <div>
+        <h2 class="text-sm font-bold text-slate-900">Google Drive Backup</h2>
+        <p class="text-xs text-slate-500 mt-0.5 leading-relaxed">
+          Save your full studio backup <strong>.zip</strong> archive directly to a dedicated
+          <strong><%= drive_folder_name %></strong> folder in Google Drive. Only files created by ArchSpace are accessed.
+        </p>
+      </div>
+    </div>
+    <div class="text-left sm:text-right shrink-0">
+      <span class="block text-[11px] font-semibold uppercase tracking-wide text-slate-400">Last Drive Backup</span>
+      <span id="driveLastBackupAt" class="block text-xs font-bold text-slate-800 mt-0.5 tabular-nums">
+        <%= drive_settings.lastBackupAt ? drive_settings.lastBackupAt.replace('T', ' ').slice(0, 16) + ' UTC' : 'Never' %>
+      </span>
+      <span id="driveLastBackupName" class="block text-[11px] font-mono text-slate-500 truncate max-w-[230px]">
+        <%= drive_settings.lastBackupFileName || '—' %>
+      </span>
+      <span id="driveLastBackupMeta" class="block text-[11px] text-slate-400">
+        <% if (drive_settings.lastBackupAt && drive_settings.lastBackupSize) { %>
+          <%= drive_settings.lastBackupMode === 'auto' ? 'Automatic backup' : 'Manual backup' %> · <%= (drive_settings.lastBackupSize / 1024).toFixed(1) %> KB
+        <% } %>
+      </span>
+    </div>
+  </div>
+
+  <!-- On-the-Fly Instant Backup Bar (works without scheduling) -->
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl border border-slate-200 bg-slate-50 dark:bg-slate-800/40 dark:border-slate-700/70 mb-4">
+    <div class="min-w-0">
+      <p class="text-xs font-bold text-slate-900">On-the-Fly Backup <span class="font-normal text-slate-500">· No schedule needed</span></p>
+      <p class="text-[11px] text-slate-500 mt-0.5 leading-snug">
+        Instantly creates a fresh full <strong>.zip</strong> archive and uploads it straight to <strong><%= drive_folder_name %></strong> in Google Drive.
+      </p>
+    </div>
+    <button type="button" id="driveQuickBackupBtn" class="js-drive-backup-now as-btn-emerald w-full sm:w-auto shrink-0">
+      <%- include('../partials/icons', { icon: 'upload', cls: 'w-4 h-4' }) %>
+      <span class="js-drive-backup-label">Back Up Now to Drive</span>
+    </button>
+  </div>
+
+  <!-- Optional Auto-Backup Schedule Settings (non-secret metadata stored in studio config) -->
+  <form id="driveSettingsForm" action="/admin/backup/drive/settings" method="POST" class="as-card-subtle p-4 sm:p-5 mb-5">
+    <div class="flex flex-col lg:flex-row lg:items-end gap-4">
+      <label class="flex items-start gap-2.5 cursor-pointer lg:pb-2 lg:min-w-[240px]">
+        <input type="checkbox" id="driveAutoEnabled" name="drive_auto_backup_enabled" value="1"
+               <%= drive_settings.enabled ? 'checked' : '' %> class="w-4 h-4 mt-0.5 shrink-0">
+        <span>
+          <span class="block text-xs font-bold text-slate-800">Optional: Auto-Backup Schedule</span>
+          <span id="driveModeHint" class="block text-[11px] text-slate-500 leading-snug">
+            <%= drive_settings.enabled ? 'Uploads automatically whenever due while connected.' : 'Off — using manual on-the-fly backups only.' %>
+          </span>
+        </span>
+      </label>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 flex-1">
+        <div>
+          <label for="driveAutoInterval" class="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1">Frequency</label>
+          <select id="driveAutoInterval" name="drive_auto_backup_interval" class="w-full px-3 py-2 border rounded-lg text-xs font-medium bg-white">
+            <option value="daily" <%= drive_settings.interval === 'daily' ? 'selected' : '' %>>Daily (every 24 hours)</option>
+            <option value="weekly" <%= drive_settings.interval === 'weekly' ? 'selected' : '' %>>Weekly (every 7 days)</option>
+            <option value="monthly" <%= drive_settings.interval === 'monthly' ? 'selected' : '' %>>Monthly (every 30 days)</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="driveKeepCount" class="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1">Retention Limit</label>
+          <select id="driveKeepCount" name="drive_backup_keep_count" class="w-full px-3 py-2 border rounded-lg text-xs font-medium bg-white">
+            <option value="0" <%= drive_settings.keepCount === 0 ? 'selected' : '' %>>Keep all backups (recommended)</option>
+            <option value="5" <%= drive_settings.keepCount === 5 ? 'selected' : '' %>>Keep newest 5 backups</option>
+            <option value="10" <%= drive_settings.keepCount === 10 ? 'selected' : '' %>>Keep newest 10 backups</option>
+            <option value="20" <%= drive_settings.keepCount === 20 ? 'selected' : '' %>>Keep newest 20 backups</option>
+            <option value="30" <%= drive_settings.keepCount === 30 ? 'selected' : '' %>>Keep newest 30 backups</option>
+          </select>
+        </div>
+      </div>
+
+      <button type="submit" id="driveSettingsSaveBtn" class="as-btn-primary w-full lg:w-auto shrink-0">Save Schedule</button>
+    </div>
+    <p class="text-[11px] text-slate-500 mt-3 leading-relaxed">
+      Leave the checkbox off if you only want on-the-fly backups with <strong>Back Up Now to Drive</strong>.
+      For security, Google Drive access stays in your active browser session only and is not stored permanently on the server.
+    </p>
+  </form>
+
+  <!-- State 1: Checking Auth -->
+  <div id="driveStateChecking" class="py-8 text-center text-xs text-slate-500">
+    Checking Google Drive connection…
+  </div>
+
+  <!-- State 2: Signed Out / Connect Screen -->
+  <div id="driveStateSignedOut" class="hidden as-card-subtle p-5 sm:p-6 text-center">
+    <h3 class="text-sm font-bold text-slate-900">Connect Google Drive</h3>
+    <p class="text-xs text-slate-500 max-w-md mx-auto mt-1.5 mb-5 leading-relaxed">
+      Sign in with Google to view, restore, or manage backups inside the <strong><%= drive_folder_name %></strong> folder—or just click <strong>Back Up Now to Drive</strong> above to sign in and upload in one step.
+    </p>
+    <button type="button" id="driveSignInBtn" class="gsi-material-button">
+      <div class="gsi-material-button-state"></div>
+      <div class="gsi-material-button-content-wrapper">
+        <div class="gsi-material-button-icon">
+          <svg version="1.1" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" style="display: block;">
+            <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"></path>
+            <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"></path>
+            <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"></path>
+            <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"></path>
+            <path fill="none" d="M0 0h48v48H0z"></path>
+          </svg>
+        </div>
+        <span class="gsi-material-button-contents">Sign in with Google</span>
+      </div>
+    </button>
+    <div id="driveAuthNotice" class="hidden max-w-md mx-auto"></div>
+  </div>
+
+  <!-- State 3: Connected -->
+  <div id="driveStateConnected" class="hidden">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl border border-emerald-200 bg-emerald-50/70 dark:bg-emerald-950/30 dark:border-emerald-800/60">
+      <div class="min-w-0">
+        <p class="text-xs font-bold text-emerald-900 dark:text-emerald-200">
+          Connected as <span id="driveUserName">Google Account</span>
+        </p>
+        <p id="driveUserEmail" class="text-[11px] text-emerald-800/80 dark:text-emerald-300/80 truncate"></p>
+      </div>
+      <div class="flex items-center gap-2 flex-wrap shrink-0">
+        <a id="driveFolderLink" href="#" target="_blank" rel="noopener noreferrer" class="hidden as-btn-secondary !min-h-[38px] !text-xs">
+          Open Folder
+        </a>
+        <button type="button" id="driveRefreshBtn" class="as-btn-secondary !min-h-[38px] !text-xs">Refresh</button>
+        <button type="button" id="driveDisconnectBtn" class="as-btn-secondary !min-h-[38px] !text-xs">Disconnect</button>
+      </div>
+    </div>
+
+    <div id="driveAutoBanner" class="hidden"></div>
+
+    <div class="mt-5">
+      <div class="flex items-center justify-between mb-2.5">
+        <h3 class="text-xs font-bold text-slate-700 uppercase tracking-wide">Saved Backups in Google Drive</h3>
+      </div>
+
+      <div id="driveFilesLoading" class="space-y-2 py-2">
+        <div class="h-14 rounded-xl bg-slate-100 animate-pulse"></div>
+        <div class="h-14 rounded-xl bg-slate-100 animate-pulse"></div>
+      </div>
+
+      <div id="driveFilesEmpty" class="hidden as-card-subtle p-6 text-center">
+        <p class="text-xs font-semibold text-slate-700">No backups found in <%= drive_folder_name %> yet</p>
+        <p class="text-[11px] text-slate-500 mt-1">Click <strong>Back Up Now to Drive</strong> to upload your first .zip backup archive.</p>
+      </div>
+
+      <div id="driveFilesError" class="hidden text-xs font-medium as-alert-error rounded-lg px-3.5 py-3"></div>
+
+      <div id="driveFilesList" class="hidden space-y-2"></div>
+    </div>
+  </div>
+</section>
+
+<!-- Manual Download & Restore -->
+<section class="as-card p-5 sm:p-6">
+  <h2 class="text-sm font-bold text-slate-900 border-b border-slate-200 pb-3 mb-3">Local Backup &amp; Restore</h2>
+  <p class="text-xs text-slate-500 mb-6 leading-relaxed">
+    A backup is a single <strong>.zip</strong> archive containing the entire database (accounts, clients, quotations,
+    projects, bills, payments, reminders, activity log, and all settings) plus all uploaded files and branding assets.
+    Previous backups remain fully compatible and can be restored here at any time.
+  </p>
+
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+    <div class="as-card-subtle p-5">
+      <h3 class="text-xs font-bold text-slate-700 uppercase tracking-wide mb-2">Download Full Backup</h3>
+      <p class="text-xs text-slate-500 mb-4">Generated fresh each time you click. May take a few seconds for large drawing libraries.</p>
+      <a href="/admin/backup/download" class="as-btn-emerald w-full sm:w-auto">
+        <%- include('../partials/icons', { icon: 'download', cls: 'w-4 h-4' }) %>
+        <span>Download Backup (.zip)</span>
+      </a>
+    </div>
+
+    <div class="as-card-subtle p-5">
+      <h3 class="text-xs font-bold text-slate-700 uppercase tracking-wide mb-2">Restore from Backup File</h3>
+      <form action="/admin/backup/restore" method="POST" enctype="multipart/form-data" class="space-y-3"
+            onsubmit="const btn = this.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = 'Restoring Backup...';">
+        <input type="file" name="backup_file" accept=".zip" required class="block w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-white file:border file:border-slate-200 file:font-semibold">
+        <label class="flex items-start gap-2.5 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-3 cursor-pointer">
+          <input type="checkbox" name="confirm_restore" value="yes" required class="w-4 h-4 mt-0.5 shrink-0">
+          <span>I understand this <strong>replaces all current data</strong> on this instance with the backup's contents.</span>
+        </label>
+        <button type="submit" class="inline-flex items-center justify-center gap-2 min-h-[42px] px-5 py-2.5 rounded-[10px] bg-red-600 hover:bg-red-700 disabled:opacity-60 text-white font-semibold text-sm w-full sm:w-auto cursor-pointer">
+          <%- include('../partials/icons', { icon: 'upload', cls: 'w-4 h-4' }) %>
+          <span>Restore This Backup</span>
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <% if (last_restore && last_restore.details && last_restore.details.length) { %>
+  <div class="mt-6 border-t border-slate-200 pt-5">
+    <h3 class="text-xs font-bold text-slate-700 uppercase tracking-wide mb-3">Last Restore Breakdown</h3>
+    <div class="as-table-wrap rounded-xl border border-slate-200 overflow-hidden">
+      <table class="w-full text-xs">
+        <thead>
+          <tr>
+            <th class="text-left px-4 py-2.5">File</th>
+            <th class="text-right px-4 py-2.5">Rows Found</th>
+            <th class="text-right px-4 py-2.5">Imported</th>
+            <th class="text-left px-4 py-2.5">Columns</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% last_restore.details.forEach(function(d) { %>
+          <tr>
+            <td class="px-4 py-2.5 font-mono text-[11px] whitespace-nowrap"><%= d.file %></td>
+            <td class="px-4 py-2.5 text-right font-semibold tabular-nums"><%= d.rows %></td>
+            <td class="px-4 py-2.5 text-right font-semibold text-emerald-700 tabular-nums"><%= d.imported %></td>
+            <td class="px-4 py-2.5 text-[10.5px] text-slate-500 font-mono"><%= d.columns.join(', ') %></td>
+          </tr>
+          <% }); %>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <% } %>
+</section>
+
+<script type="application/json" id="asDriveBootstrap"><%- JSON.stringify({
+  firebaseConfig: firebase_web_config,
+  scopes: drive_scopes,
+  folderName: drive_folder_name,
+  driveSettings: drive_settings,
+  driveAutoDue: drive_auto_due,
+}).replace(/</g, '\\u003c') %></script>
+<script type="module" src="/static/js/drive_backup.js"></script>
+
+<%- include('../partials/footer') %>

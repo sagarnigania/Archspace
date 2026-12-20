@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title><%= typeof pageTitle !== 'undefined' && pageTitle ? pageTitle : 'ArchSpace' %></title>
+  <meta name="theme-color" content="#1D3557">
+  <script>
+    (function() {
+      var defTheme = "<%= typeof theme_default !== 'undefined' ? theme_default : 'system' %>";
+      var stored = localStorage.getItem('archspace_theme');
+      var choice = stored || defTheme || 'system';
+      var isDark = choice === 'dark' || (choice === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      if (isDark) document.documentElement.classList.add('dark');
+      else document.documentElement.classList.remove('dark');
+
+      var defHide = <%= (typeof hide_financials_default !== 'undefined' && hide_financials_default) ? 'true' : 'false' %>;
+      var hideStored = localStorage.getItem('archspace_hide_financials');
+      var shouldHide = hideStored === null ? defHide : (hideStored === '1');
+      if (shouldHide) document.documentElement.classList.add('hide-financials');
+    })();
+  </script>
+  <script src="/static/js/tailwind.js"></script>
+  <script>
+    if (window.tailwind) {
+      tailwind.config = {
+        darkMode: 'class',
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['Instrument Sans', 'system-ui', '-apple-system', 'sans-serif'],
+              display: ['Lora', 'Georgia', 'serif']
+            }
+          }
+        }
+      };
+    }
+  </script>
+  <link rel="stylesheet" href="/static/css/archspace.css">
+  <script src="/static/js/chart.umd.min.js"></script>
+  <script src="/static/js/client_picker.js"></script>
+  <%- typeof extraHead !== 'undefined' ? extraHead : '' %>
+</head>
+<body class="min-h-screen antialiased">
+
+  <!-- Desktop 3-Zone Top Navigation Bar (lg+) -->
+  <header class="as-topbar sticky top-0 z-40 hidden lg:block">
+    <div class="max-w-7xl mx-auto px-5 h-14 flex items-center justify-between gap-4">
+      <!-- Zone 1: Brand -->
+      <a href="/" class="flex items-center gap-2.5 shrink-0 group">
+        <span class="w-8 h-8 rounded-lg bg-[#1D3557] dark:bg-blue-600 text-white flex items-center justify-center shadow-sm">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 20h18"/>
+            <path d="M5 20V8l7-5 7 5v12"/>
+            <path d="M9 20v-7h6v7"/>
+          </svg>
+        </span>
+        <span class="leading-tight">
+          <span class="block text-sm font-bold tracking-tight text-slate-900">ArchSpace</span>
+          <span class="block text-[10px] font-medium text-slate-400 tracking-wide">STUDIO OPS</span>
+        </span>
+      </a>
+
+      <!-- Zone 2: Primary Navigation (filtered by modular RBAC) -->
+      <nav class="flex items-center gap-0.5 min-w-0 overflow-x-auto no-scrollbar" aria-label="Main navigation">
+        <a href="/" class="as-nav-link <%= active_tab === 'dashboard' ? 'is-active' : '' %>">
+          <%- include('./icons', { icon: 'home', cls: 'w-4 h-4' }) %>
+          <span>Dashboard</span>
+        </a>
+        <% if (canRead('clients')) { %>
+        <a href="/users" class="as-nav-link <%= active_tab === 'users' ? 'is-active' : '' %>">
+          <%- include('./icons', { icon: 'clients', cls: 'w-4 h-4' }) %>
+          <span>Clients</span>
+        </a>
+        <% } %>
+        <% if (canRead('quotations')) { %>
+        <a href="/quotations" class="as-nav-link <%= active_tab === 'quotations' ? 'is-active' : '' %>">
+          <%- include('./icons', { icon: 'quotations', cls: 'w-4 h-4' }) %>
+          <span>Quotations</span>
+        </a>
+        <% } %>
+        <% if (canRead('projects')) { %>
+        <a href="/projects" class="as-nav-link <%= active_tab === 'projects' ? 'is-active' : '' %>">
+          <%- include('./icons', { icon: 'projects', cls: 'w-4 h-4' }) %>
+          <span>Projects</span>
+        </a>
+        <% } %>
+        <% if (canRead('bills')) { %>
+        <a href="/bills" class="as-nav-link <%= active_tab === 'bills' ? 'is-active' : '' %>">
+          <%- include('./icons', { icon: 'bills', cls: 'w-4 h-4' }) %>
+          <span>Bills</span>
+        </a>
+        <% } %>
+        <% if (canRead('reminders')) { %>
+        <a href="/reminders" class="as-nav-link <%= active_tab === 'reminders' ? 'is-active' : '' %>">
+          <%- include('./icons', { icon: 'clock', cls: 'w-4 h-4' }) %>
+          <span>Reminders</span>
+          <% if (typeof overdue_reminder_count !== 'undefined' && overdue_reminder_count > 0) { %>
+          <span class="ml-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-[10px] font-bold inline-flex items-center justify-center tabular-nums"><%= overdue_reminder_count %></span>
+          <% } else if (typeof pending_reminder_count !== 'undefined' && pending_reminder_count > 0) { %>
+          <span class="ml-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-amber-100 text-amber-800 border border-amber-300 text-[10px] font-bold inline-flex items-center justify-center tabular-nums"><%= pending_reminder_count %></span>
+          <% } %>
+        </a>
+        <% } %>
+        <% if (canRead('reports')) { %>
+        <a href="/reports/financial" class="as-nav-link <%= active_tab === 'reports' ? 'is-active' : '' %>">
+          <%- include('./icons', { icon: 'reports', cls: 'w-4 h-4' }) %>
+          <span>Reports</span>
+        </a>
+        <% } %>
+        <% if (is_admin) { %>
+        <a href="/team" class="as-nav-link <%= active_tab === 'accounts' ? 'is-active' : '' %>">
+          <%- include('./icons', { icon: 'team', cls: 'w-4 h-4' }) %>
+          <span>Team</span>
+        </a>
+        <a href="/admin/company" class="as-nav-link <%= active_tab === 'admin' ? 'is-active' : '' %>">
+          <%- include('./icons', { icon: 'settings', cls: 'w-4 h-4' }) %>
+          <span>Settings</span>
+        </a>
+        <% } %>
+      </nav>
+
+      <!-- Zone 3: Utilities & Account -->
+      <div class="flex items-center gap-1 shrink-0">
+        <button type="button" onclick="openNotifPanel()" title="Notifications & Reminders" aria-label="Notifications" class="relative w-9 h-9 rounded-lg flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors">
+          <%- include('./icons', { icon: 'bell', cls: 'w-[18px] h-[18px]' }) %>
+          <span id="notifBadgeDesktop" class="js-notif-badge <%= (typeof notif_count !== 'undefined' && notif_count > 0) ? '' : 'hidden' %> absolute -top-0.5 -right-0.5 min-w-[17px] h-[17px] px-1 rounded-full bg-red-600 text-white text-[10px] font-bold flex items-center justify-center tabular-nums ring-2 ring-white dark:ring-slate-900"><%= typeof notif_count !== 'undefined' && notif_count > 99 ? '99+' : (notif_count || 0) %></span>
+        </button>
+        <button type="button" onclick="toggleFinancials()" title="Show or hide financial figures" aria-label="Toggle financial figures visibility" class="w-9 h-9 rounded-lg flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors">
+          <span class="js-eye-open"><%- include('./icons', { icon: 'eye', cls: 'w-[18px] h-[18px]' }) %></span>
+          <span class="js-eye-closed hidden"><%- include('./icons', { icon: 'eye-off', cls: 'w-[18px] h-[18px]' }) %></span>
+        </button>
+        <button type="button" onclick="cycleTheme()" title="Switch theme (System / Light / Dark)" aria-label="Switch color theme" class="w-9 h-9 rounded-lg flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors">
+          <span class="js-theme-sun"><%- include('./icons', { icon: 'sun', cls: 'w-[18px] h-[18px]' }) %></span>
+          <span class="js-theme-moon hidden"><%- include('./icons', { icon: 'moon', cls: 'w-[18px] h-[18px]' }) %></span>
+        </button>
+        <div class="h-5 w-px bg-slate-200 mx-1"></div>
+        <span class="text-xs font-medium text-slate-600 max-w-[115px] truncate" title="<%= session.full_name || session.username %>"><%= session.full_name || session.username %></span>
+        <a href="/logout" title="Sign out" aria-label="Sign out" class="w-9 h-9 rounded-lg flex items-center justify-center text-slate-500 hover:text-red-600 hover:bg-red-50 transition-colors">
+          <%- include('./icons', { icon: 'logout', cls: 'w-[18px] h-[18px]' }) %>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Compact Mobile & Tablet Top Bar (< lg) -->
+  <header class="as-topbar sticky top-0 z-40 lg:hidden">
+    <div class="px-4 h-13 py-2 flex items-center justify-between gap-2">
+      <a href="/" class="flex items-center gap-2 shrink-0 min-h-[36px]">
+        <span class="w-8 h-8 rounded-lg bg-[#1D3557] dark:bg-blue-600 text-white flex items-center justify-center">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 20h18"/>
+            <path d="M5 20V8l7-5 7 5v12"/>
+            <path d="M9 20v-7h6v7"/>
+          </svg>
+        </span>
+        <span class="text-sm font-bold tracking-tight text-slate-900">ArchSpace</span>
+      </a>
+      <div class="flex items-center gap-0.5">
+        <button type="button" onclick="openNotifPanel()" aria-label="Notifications" class="relative w-10 h-10 rounded-lg flex items-center justify-center text-slate-600 hover:bg-slate-100">
+          <%- include('./icons', { icon: 'bell', cls: 'w-5 h-5' }) %>
+          <span class="js-notif-badge <%= (typeof notif_count !== 'undefined' && notif_count > 0) ? '' : 'hidden' %> absolute top-1 right-1 min-w-[16px] h-[16px] px-1 rounded-full bg-red-600 text-white text-[9.5px] font-bold flex items-center justify-center tabular-nums ring-2 ring-white dark:ring-slate-900"><%= typeof notif_count !== 'undefined' && notif_count > 99 ? '99+' : (notif_count || 0) %></span>
+        </button>
+        <button type="button" onclick="toggleFinancials()" aria-label="Toggle financial figures visibility" class="w-10 h-10 rounded-lg flex items-center justify-center text-slate-600 hover:bg-slate-100">
+          <span class="js-eye-open"><%- include('./icons', { icon: 'eye', cls: 'w-5 h-5' }) %></span>
+          <span class="js-eye-closed hidden"><%- include('./icons', { icon: 'eye-off', cls: 'w-5 h-5' }) %></span>
+        </button>
+        <button type="button" onclick="cycleTheme()" aria-label="Switch color theme" class="w-10 h-10 rounded-lg flex items-center justify-center text-slate-600 hover:bg-slate-100">
+          <span class="js-theme-sun"><%- include('./icons', { icon: 'sun', cls: 'w-5 h-5' }) %></span>
+          <span class="js-theme-moon hidden"><%- include('./icons', { icon: 'moon', cls: 'w-5 h-5' }) %></span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-5 lg:px-6 pt-4 sm:pt-6 as-safe-bottom-pad">
+    <% if (flashes && flashes.length) { %>
+    <div class="space-y-2 mb-5">
+      <% flashes.forEach(function(f) { %>
+      <div class="flex items-start gap-2.5 px-4 py-3 rounded-xl text-sm font-medium <%= f.category === 'success' ? 'as-alert-success' : f.category === 'error' ? 'as-alert-error' : f.category === 'warning' ? 'as-alert-warning' : 'as-alert-info' %>">
+        <span class="shrink-0 mt-0.5">
+          <%- include('./icons', { icon: f.category === 'success' ? 'check' : 'alert', cls: 'w-4 h-4' }) %>
+        </span>
+        <span class="leading-snug flex-1"><%= f.message %></span>
+      </div>
+      <% }); %>
+    </div>
+    <% } %>

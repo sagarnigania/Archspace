@@ -1,0 +1,8 @@
+{
+  "name": "ArchSpace",
+  "description": "Architecture firm business suite: Client CRM, Quotations, Projects, Bills/Payments, and Analytics Dashboard.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
