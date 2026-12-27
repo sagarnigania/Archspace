@@ -129,6 +129,88 @@
   </section>
 </div>
 
+<% if (typeof has_site_details !== 'undefined' && has_site_details) { %>
+<%
+const _cs = client_site || {};
+const _pScopeTags = String(_cs.scope_of_work || '').split(',').map(s => s.trim()).filter(Boolean);
+const _pRoomTags = String(_cs.rooms_spaces || '').split(',').map(s => s.trim()).filter(Boolean);
+const _pVisitBadge = _cs.site_visit_status === 'Completed'
+  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+  : _cs.site_visit_status === 'Scheduled'
+    ? 'bg-blue-50 text-blue-700 border-blue-200'
+    : _cs.site_visit_status === 'Pending Visit'
+      ? 'bg-amber-50 text-amber-700 border-amber-200'
+      : 'bg-slate-100 text-slate-600 border-slate-200';
+%>
+<section class="as-card p-5 mb-6 space-y-4">
+  <div class="flex flex-wrap items-center justify-between gap-2">
+    <div>
+      <h2 class="text-sm font-bold text-slate-900">Site &amp; Project Profile</h2>
+      <p class="text-xs text-slate-500 mt-0.5">Synced from client profile for site execution &amp; reference.</p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+      <% if (_cs.site_visit_status) { %>
+      <span class="px-2.5 py-0.5 rounded-md border text-[11px] font-semibold <%= _pVisitBadge %>">
+        Site Visit: <%= _cs.site_visit_status %><% if (_cs.site_visit_date) { %> · <%= _cs.site_visit_date %><% } %>
+      </span>
+      <% } %>
+      <% if (canRead('clients') && _cs.user_id) { %>
+      <a href="/users/<%= _cs.user_id %>#profile-section" class="text-xs font-semibold text-blue-600 hover:underline">Edit in Client →</a>
+      <% } %>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3.5 text-xs">
+    <% if (_cs.project_type) { %><div><p class="text-slate-400 font-semibold uppercase text-[10px]">Project Type</p><p class="text-slate-900 font-medium mt-0.5 text-sm"><%= _cs.project_type %></p></div><% } %>
+    <% if (_cs.floors_levels) { %><div><p class="text-slate-400 font-semibold uppercase text-[10px]">Floors / Levels</p><p class="text-slate-900 font-medium mt-0.5 text-sm"><%= _cs.floors_levels %></p></div><% } %>
+    <% if (_cs.site_area) { %><div><p class="text-slate-400 font-semibold uppercase text-[10px]">Footprint Area</p><p class="text-slate-900 font-medium mt-0.5 text-sm"><%= _cs.site_area %></p></div><% } %>
+    <% if (_cs.plot_dimensions) { %><div><p class="text-slate-400 font-semibold uppercase text-[10px]">Plot Dimensions</p><p class="text-slate-900 font-medium mt-0.5 text-sm"><%= _cs.plot_dimensions %></p></div><% } %>
+    <% if (_cs.site_direction) { %><div><p class="text-slate-400 font-semibold uppercase text-[10px]">Site Facing</p><p class="text-slate-900 font-medium mt-0.5 text-sm"><%= _cs.site_direction %></p></div><% } %>
+    <% if (_cs.road_width) { %><div><p class="text-slate-400 font-semibold uppercase text-[10px]">Road Width</p><p class="text-slate-900 font-medium mt-0.5 text-sm"><%= _cs.road_width %></p></div><% } %>
+    <% if (_cs.property_status) { %><div><p class="text-slate-400 font-semibold uppercase text-[10px]">Property Status</p><p class="text-slate-900 font-medium mt-0.5 text-sm"><%= _cs.property_status %></p></div><% } %>
+    <% if (_cs.parking_requirement) { %><div><p class="text-slate-400 font-semibold uppercase text-[10px]">Parking</p><p class="text-slate-900 font-medium mt-0.5 text-sm"><%= _cs.parking_requirement %></p></div><% } %>
+    <% if (_cs.target_timeline) { %><div><p class="text-slate-400 font-semibold uppercase text-[10px]">Target Timeline</p><p class="text-slate-900 font-medium mt-0.5 text-sm"><%= _cs.target_timeline %></p></div><% } %>
+    <% if (_cs.site_location) { %><div class="col-span-2"><p class="text-slate-400 font-semibold uppercase text-[10px]">Site Location</p><p class="text-slate-900 font-medium mt-0.5 text-sm"><%= _cs.site_location %></p></div><% } %>
+    <% if (_cs.site_landmark) { %><div class="col-span-2"><p class="text-slate-400 font-semibold uppercase text-[10px]">Landmark / Access Notes</p><p class="text-slate-900 font-medium mt-0.5 text-sm"><%= _cs.site_landmark %></p></div><% } %>
+    <% if (_cs.existing_structure) { %><div class="col-span-2 lg:col-span-4"><p class="text-slate-400 font-semibold uppercase text-[10px]">Existing Structure / Condition</p><p class="text-slate-900 font-medium mt-0.5 text-sm"><%= _cs.existing_structure %></p></div><% } %>
+  </div>
+
+  <% if (_pScopeTags.length || _pRoomTags.length) { %>
+  <div class="pt-3 border-t border-slate-200/80 grid grid-cols-1 md:grid-cols-2 gap-4">
+    <% if (_pScopeTags.length) { %>
+    <div>
+      <p class="text-slate-400 font-semibold uppercase text-[10px] mb-1.5">Scope of Work</p>
+      <div class="flex flex-wrap gap-1.5">
+        <% _pScopeTags.forEach(function(tag) { %>
+        <span class="px-2.5 py-0.5 rounded-md bg-slate-50 border border-slate-200 text-slate-700 text-[11px] font-medium"><%= tag %></span>
+        <% }); %>
+      </div>
+    </div>
+    <% } %>
+    <% if (_pRoomTags.length) { %>
+    <div>
+      <p class="text-slate-400 font-semibold uppercase text-[10px] mb-1.5">Rooms / Key Spaces</p>
+      <div class="flex flex-wrap gap-1.5">
+        <% _pRoomTags.forEach(function(tag) { %>
+        <span class="px-2.5 py-0.5 rounded-md bg-blue-50/70 border border-blue-200/80 text-blue-800 text-[11px] font-medium"><%= tag %></span>
+        <% }); %>
+      </div>
+    </div>
+    <% } %>
+  </div>
+  <% } %>
+
+  <% if (_cs.has_site_photo && canRead('clients')) { %>
+  <div class="pt-3 border-t border-slate-200/80">
+    <p class="text-slate-400 font-semibold uppercase text-[10px] mb-2">Site Reference Photo <span class="font-normal normal-case">(tap to view full size)</span></p>
+    <a href="/users/<%= _cs.user_id %>/photo" target="_blank" rel="noopener" class="inline-block">
+      <img src="/users/<%= _cs.user_id %>/photo" alt="Site reference photo" class="w-48 h-32 object-cover rounded-lg border border-slate-200 hover:opacity-90 transition-opacity">
+    </a>
+  </div>
+  <% } %>
+</section>
+<% } %>
+
 <!-- Milestones -->
 <section class="as-card p-5 mb-6">
   <h2 class="text-sm font-bold text-slate-900 mb-4">Milestones</h2>

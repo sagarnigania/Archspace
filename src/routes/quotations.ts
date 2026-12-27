@@ -14,6 +14,7 @@ import { adminOnly, currentRole, currentUsername, hasModuleAccess, requireModule
 import { buildQuotationPdfBuffer } from "../pdf.js";
 import { sendEmailWithConfig, sendWhatsappWithConfig } from "../comms.js";
 import { buildQueryHref, DATE_RANGE_OPTIONS, paginate, resolveDateRangeWindow } from "../pagination.js";
+import { buildClientSitePdfSpecs } from "../client_meta.js";
 
 const router = Router();
 
@@ -383,10 +384,15 @@ async function generateQuotationPdf(qid: string): Promise<{ quote: Quotation; bu
   const quote = db.quotations.get(qid);
   if (!quote) return null;
   const config = getConfigObject();
-  const specs = db.quotationSpecs
+  const manualSpecs = db.quotationSpecs
     .filter((s) => s.quote_id === qid)
     .sort((a, b) => a.sort_order - b.sort_order)
     .map((s): [string, string] => [s.label, s.value]);
+  const clientSiteSpecs = buildClientSitePdfSpecs(
+    quote.user_id,
+    manualSpecs.map(([label]) => label)
+  );
+  const specs = [...manualSpecs, ...clientSiteSpecs];
   const pricing = db.quotationItems
     .filter((i) => i.quote_id === qid)
     .sort((a, b) => a.sort_order - b.sort_order)
@@ -669,6 +675,10 @@ router.get("/:qid", requireModule("quotations", "read"), (req, res) => {
     return res.redirect("/quotations");
   }
   const specs = db.quotationSpecs.filter((s) => s.quote_id === qid).sort((a, b) => a.sort_order - b.sort_order);
+  const clientSiteSpecs = buildClientSitePdfSpecs(
+    quote.user_id,
+    specs.map((s) => s.label)
+  );
   const items = db.quotationItems.filter((i) => i.quote_id === qid).sort((a, b) => a.sort_order - b.sort_order);
   const project = Array.from(db.projects.values()).find((p) => p.quote_id === qid) || null;
 
@@ -677,6 +687,7 @@ router.get("/:qid", requireModule("quotations", "read"), (req, res) => {
     quote,
     badge: statusBadge("quote", quote.status),
     specs,
+    client_site_specs: clientSiteSpecs,
     items,
     project,
   });

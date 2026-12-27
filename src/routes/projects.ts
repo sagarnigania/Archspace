@@ -13,6 +13,7 @@ import {
 import { adminOnly, hasModuleAccess, requireModule } from "../middleware.js";
 import { sendEmailWithConfig, sendWhatsappWithConfig } from "../comms.js";
 import { buildQueryHref, DATE_RANGE_OPTIONS, paginate, resolveDateRangeWindow } from "../pagination.js";
+import { getClientSiteMeta } from "../client_meta.js";
 
 const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 25 * 1024 * 1024 } });
@@ -82,11 +83,13 @@ router.get("/", (req, res) => {
   if (dateWin.from) projectsList = projectsList.filter((p) => (p.start_date || p.created_at.slice(0, 10)) >= dateWin.from);
   if (dateWin.to) projectsList = projectsList.filter((p) => (p.start_date || p.created_at.slice(0, 10)) <= dateWin.to);
   if (qLower) {
-    projectsList = projectsList.filter((p) =>
-      `${p.title} ${p.first_name} ${p.last_name} ${p.project_id} ${p.user_id} ${p.mobile} ${p.site_location || ""}`
+    projectsList = projectsList.filter((p) => {
+      const u = db.users.get(p.user_id);
+      const meta = getClientSiteMeta(p.user_id);
+      return `${p.title} ${p.first_name} ${p.last_name} ${p.project_id} ${p.user_id} ${p.mobile} ${p.site_location || ""} ${u?.project_type || ""} ${meta.scope_of_work} ${meta.site_landmark} ${meta.rooms_spaces}`
         .toLowerCase()
-        .includes(qLower)
-    );
+        .includes(qLower);
+    });
   }
 
   if (sortMode === "budget_high") projectsList.sort((a, b) => b.budget - a.budget);
@@ -201,9 +204,40 @@ router.get("/:pid", (req, res) => {
     if (!allCategories.includes(cat)) allCategories.push(cat);
   }
 
+  const clientSiteMeta = getClientSiteMeta(project.user_id);
+  const clientSiteDetails = {
+    user_id: user?.user_id || project.user_id,
+    project_type: user?.project_type || "",
+    site_area: user?.site_area || "",
+    site_location: project.site_location || user?.site_location || "",
+    site_direction: user?.site_direction || "",
+    has_site_photo: Boolean(user?.site_photo_path),
+    ...clientSiteMeta,
+  };
+  const hasAnySiteDetail = Boolean(
+    clientSiteDetails.project_type ||
+      clientSiteDetails.site_area ||
+      clientSiteDetails.site_location ||
+      clientSiteDetails.site_direction ||
+      clientSiteDetails.scope_of_work ||
+      clientSiteDetails.plot_dimensions ||
+      clientSiteDetails.floors_levels ||
+      clientSiteDetails.road_width ||
+      clientSiteDetails.property_status ||
+      clientSiteDetails.existing_structure ||
+      clientSiteDetails.parking_requirement ||
+      clientSiteDetails.rooms_spaces ||
+      clientSiteDetails.site_landmark ||
+      clientSiteDetails.target_timeline ||
+      clientSiteDetails.site_visit_status ||
+      clientSiteDetails.has_site_photo
+  );
+
   return res.render("projects/detail", {
     active_tab: "projects",
     project: enrichedProject,
+    client_site: clientSiteDetails,
+    has_site_details: hasAnySiteDetail,
     badge: statusBadge("project", project.status),
     milestones,
     bills,

@@ -6,6 +6,15 @@ import { adminOnly, getSession, hasModuleAccess, requireModule } from "../middle
 import { buildClientsDirectoryPdfBuffer } from "../pdf.js";
 import { buildUsersXlsxBuffer } from "../excel.js";
 import { buildQueryHref, paginate } from "../pagination.js";
+import {
+  deleteClientSiteMeta,
+  extractSiteMeta,
+  getClientSiteMeta,
+  saveClientSiteMeta,
+  type ClientSiteMeta,
+} from "../client_meta.js";
+
+export type { ClientSiteMeta };
 
 const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 12 * 1024 * 1024 } });
@@ -13,7 +22,6 @@ const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 12 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 const CLIENT_PRESETS_CONFIG_KEY = "client_form_presets";
-const CLIENT_SITE_META_PREFIX = "client_site_meta:";
 
 type ClientPresetGroup =
   | "project_types"
@@ -49,79 +57,6 @@ const ALL_PRESET_GROUPS: ClientPresetGroup[] = [
   "parking_options",
   "room_tags",
 ];
-
-export interface ClientSiteMeta {
-  scope_of_work: string;
-  plot_dimensions: string;
-  floors_levels: string;
-  road_width: string;
-  property_status: string;
-  existing_structure: string;
-  parking_requirement: string;
-  rooms_spaces: string;
-  site_landmark: string;
-  budget_range: string;
-  target_timeline: string;
-  lead_source: string;
-  site_visit_status: string;
-  site_visit_date: string;
-}
-
-const EMPTY_SITE_META: ClientSiteMeta = {
-  scope_of_work: "",
-  plot_dimensions: "",
-  floors_levels: "",
-  road_width: "",
-  property_status: "",
-  existing_structure: "",
-  parking_requirement: "",
-  rooms_spaces: "",
-  site_landmark: "",
-  budget_range: "",
-  target_timeline: "",
-  lead_source: "",
-  site_visit_status: "",
-  site_visit_date: "",
-};
-
-const SITE_META_KEYS = Object.keys(EMPTY_SITE_META) as Array<keyof ClientSiteMeta>;
-
-function getClientSiteMeta(userId: string): ClientSiteMeta {
-  const raw = db.systemConfig.get(`${CLIENT_SITE_META_PREFIX}${userId}`);
-  if (!raw) return { ...EMPTY_SITE_META };
-  try {
-    const parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-      return { ...EMPTY_SITE_META };
-    }
-    const out: ClientSiteMeta = { ...EMPTY_SITE_META };
-    for (const k of SITE_META_KEYS) {
-      out[k] = String((parsed as Record<string, unknown>)[k] ?? "").trim();
-    }
-    return out;
-  } catch {
-    return { ...EMPTY_SITE_META };
-  }
-}
-
-function saveClientSiteMeta(userId: string, meta: ClientSiteMeta): void {
-  const key = `${CLIENT_SITE_META_PREFIX}${userId}`;
-  const hasAny = SITE_META_KEYS.some((k) => Boolean(meta[k]));
-  if (!hasAny) {
-    db.systemConfig.delete(key);
-    return;
-  }
-  db.systemConfig.set(key, JSON.stringify(meta));
-}
-
-function extractSiteMeta(body: Record<string, unknown>): ClientSiteMeta {
-  const out: ClientSiteMeta = { ...EMPTY_SITE_META };
-  for (const k of SITE_META_KEYS) {
-    const limit = k === "rooms_spaces" || k === "scope_of_work" || k === "site_landmark" || k === "existing_structure" ? 300 : 120;
-    out[k] = String(body[k] ?? "").trim().slice(0, limit);
-  }
-  return out;
-}
 
 const DEFAULT_CLIENT_PRESETS: Record<ClientPresetGroup, string[]> = {
   project_types: [
@@ -716,7 +651,7 @@ router.post("/:uid/delete", adminOnly, (req, res) => {
     return res.redirect(`/users/${uid}`);
   }
   db.users.delete(uid);
-  db.systemConfig.delete(`${CLIENT_SITE_META_PREFIX}${uid}`);
+  deleteClientSiteMeta(uid);
   logActivity(req, "delete", "client", uid, "Deleted client.");
   addFlash(req, "success", "Client deleted. Their files on disk were left in place in case you need them back.");
   return res.redirect("/users");

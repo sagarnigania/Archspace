@@ -24,5 +24,9 @@ export const createPool = () => {
   return global._postgresPool;
 };
 
+export function isPostgresConfigured(): boolean {
+  return Boolean(process.env["SQL_HOST"]?.trim() && process.env["SQL_DB_NAME"]?.trim());
+}
+
 export const pool = createPool();
 export const pgDb = drizzle(pool, { schema });

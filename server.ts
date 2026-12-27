@@ -5,8 +5,10 @@ import express from "express";
 import session from "express-session";
 import { db } from "./src/store.js";
 import { injectLocals, requireLogin } from "./src/middleware.js";
+import { isPostgresConfigured } from "./src/db/index.js";
 import { PostgresSessionStore } from "./src/db/session-store.js";
 import { dbSyncMiddleware } from "./src/db/sync.js";
+import { LocalSessionStore, localDbSyncMiddleware } from "./src/db/local-store.js";
 import authRouter from "./src/routes/auth.js";
 import dashboardRouter from "./src/routes/dashboard.js";
 import usersRouter from "./src/routes/users.js";
@@ -22,6 +24,7 @@ if (fs.existsSync(path.resolve(process.cwd(), ".env")) && typeof process.loadEnv
   process.loadEnvFile();
 }
 
+const USE_POSTGRES = isPostgresConfigured();
 const app = express();
 const PORT = Number(process.env.PORT || 3000);
 const SESSION_SECRET = process.env.SECRET_KEY?.trim() || crypto.randomBytes(32).toString("hex");
@@ -46,7 +49,7 @@ app.use(express.static(path.resolve(process.cwd(), "public")));
 app.use(express.urlencoded({ extended: true, limit: "25mb" }));
 app.use(express.json({ limit: "25mb" }));
 
-const sessionStore = new PostgresSessionStore();
+const sessionStore = USE_POSTGRES ? new PostgresSessionStore() : new LocalSessionStore();
 
 app.use(
   session({
@@ -79,7 +82,7 @@ app.use((req, _res, next) => {
   next();
 });
 
-app.use(dbSyncMiddleware);
+app.use(USE_POSTGRES ? dbSyncMiddleware : localDbSyncMiddleware);
 app.use(requireLogin);
 app.use(injectLocals);
 
@@ -114,5 +117,6 @@ app.use((_req, res) => {
 });
 
 app.listen(PORT, "0.0.0.0", () => {
-  console.log(`ArchSpace server running on http://0.0.0.0:${PORT}`);
+  const mode = USE_POSTGRES ? "PostgreSQL" : `Local Offline (data dir: ${process.env.LOCAL_DATA_DIR?.trim() || path.resolve(process.cwd(), "data")})`;
+  console.log(`ArchSpace server running on http://127.0.0.1:${PORT} [${mode}]`);
 });

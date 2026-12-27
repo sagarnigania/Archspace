@@ -1,315 +1,247 @@
 # ArchSpace
 
-A complete Python/Flask business suite for an architecture firm: Client CRM →
-Quotations → Projects → Bills/Payments → Analytics Dashboard. Pure Python
-stack (Flask + SQLite + ReportLab), no JS build step — Tailwind and Chart.js
-load from CDN.
+A complete business suite for architecture and interior design studios: **Client CRM → Quotations → Projects → Bills & Payments → Payment Receipts → Reminders → Reports & Analytics Dashboard**.
 
-## Premium UI/UX + document redesign (this revision)
+Built with **Node.js, TypeScript, Express, EJS, PDFKit, ExcelJS, and PostgreSQL (Drizzle ORM)**. Runs smoothly both hosted and **locally/offline** on your own computer.
 
-- **New visual identity** across the entire app: a deep navy ("ink") +
-  muted brass/gold accent palette, paired typography (Lora for headings,
-  Inter for UI text), refined nav bar (sticky, glassy dark app-bar with a
-  gold underline), softer elevated card shadows, and a consistent
-  brand-navy color for every primary button/link (previously plain
-  Tailwind blue).
-- Dashboard charts recolored to the same navy/gold/emerald palette.
-- Login page restyled to match (navy gradient, gold accent, Lora headline).
-- **Every generated PDF** (Quotation, Bill, Final GST Bill, Payment
-  Receipt) got a full redesign: a letterhead header (company name + a
-  right-aligned document-type eyebrow), a large serif document title,
-  bordered/tinted "Client" and "Bill/Quotation Info" panels instead of
-  plain paragraphs, gold hairlines under every section heading, a
-  zebra-striped pricing table with a gold-highlighted total row, and a
-  refined footer with a top gold rule and page numbers. Real embedded
-  fonts (Lora + Instrument Sans, both open-licensed, bundled under
-  `assets/fonts/`) replace the previous default Helvetica.
+---
 
-## Improved payment receipt PDF (this revision)
+## Key Features
 
-- Every payment receipt now opens with a **Subject line** ("Payment received
-  against Bill INV-… for Project PRJ-…") and a Receipt No / Receipt Date
-  header.
-- The client/bill details are now a proper **bordered field-value table**
-  (Received From, Address, Phone, Bill #, Project, Payment Method,
-  Reference) instead of plain text.
-- The payment amount, Total Paid to Date, and Balance Due are now one
-  unified **tabular Payment Details table** (same header-row styling used
-  on bills and quotations), with Amount in Words underneath.
-- This applies to every receipt generated per partial payment, so a bill
-  paid across several installments gets a consistently formatted receipt
-  for each one.
+### 1. Client CRM & Expanded Site / Project Intake
+- Structured 3-section client form (**Contact Information**, **Site & Project Details**, and **Requirements & Site Reference**) with inline client-side & server-side validation, live mobile digit counter, duplicate mobile warnings, and site photo upload with instant preview/remove controls.
+- Rich **Site & Project Details** organized into three clear subsections:
+  - **Project Scope & Program:** Project Type, multi-select Scope of Work, Floors / Levels, Parking Requirement, and Rooms / Key Spaces.
+  - **Site Specifications & Location:** Footprint Area, Plot Dimensions (`W × D`), Site Facing / Direction, Road Width / Frontage, Property Status, Site Location, Landmark / Access Notes, and Existing Structure / Condition.
+  - **Budget, Timeline & Site Visit:** Client Budget Range (approx.), Target Timeline, Site Visit Status, Preferred / Scheduled Site Visit Date, and Lead / Referral Source.
+- **Customizable Quick-Select Presets:** Every chip-based field ships with practical studio defaults and an inline **`+ Add`** button to save new reusable presets (stored safely in `system_config` for full backup/restore compatibility).
+- **Automatic Sync to Quotations & Projects:**
+  - Client-facing Site & Project Details flow automatically into **Quotation Detail** and **Quotation PDFs** (deduplicated against manual specs). Internal fields (`Budget Range`, `Lead Source`, `Site Visit Status`, `Visit Date`, `Target Timeline`) are kept **off** client-facing PDFs.
+  - Linked **Project Detail** pages display a **Site & Project Profile** card (including Scope/Room tags, site specifications, visit status badge, target timeline, landmark, existing structure, and site reference photo) and support searching projects by project type, scope, landmark, and rooms/spaces.
+- **Directory Controls & Exports:** Pagination, search across extended fields, filters, sorting, and Admin **Excel (`.xlsx`) / PDF** directory exports.
 
-## Full quotation breakdown on untouched bills (this revision)
+### 2. Quotations, Approvals & PDF Generation
+- Custom line-item specifications + pricing breakdown, percent/flat **discounts**, **GST-inclusive** reverse calculation, and Amount in Words.
+- Status workflow (`draft → sent → accepted / rejected / expired`) with optional admin send-approval requests.
+- **PDF Templates** (customizable in Settings → Templates) with embedded open-licensed fonts (`assets/fonts/`) and built-in **PDF.js** preview support.
+- One-tap **PDF (opens in new tab)**, **Share** (native Web Share API on mobile), **Email**, and **WhatsApp** actions (Email and WhatsApp buttons appear automatically only when enabled in Settings).
+- **Convert Accepted Quotation → Project** (enforced both in UI and server-side; requires `projects` write access).
 
-- When you generate a bill and leave the auto-filled line item exactly as
-  prefilled ("Project Contract Amount (balance as per Quotation …)"), the
-  bill now shows the **quotation's own itemised pricing breakdown**
-  (line items → Items Total → Discount → Subtotal → GST → TOTAL AMOUNT) —
-  both on the bill's PDF and its detail page — instead of that one generic
-  line. This applies automatically, no extra step needed.
-- If you edit the line item into a custom partial description (e.g.
-  "Advance payment - 40%"), the bill keeps the simple, GST-free "Billing
-  Details" table as before — that distinction is what tells ArchSpace which
-  view to use.
-- The Final GST Bill is unaffected — it already showed this same breakdown.
+### 3. Projects, Milestones & Drawings
+- Progress tracking (`0–100%`) auto-updated as milestones are checked off.
+- Categorized **Drawings & Project Files** uploads (`Interior`, `Exterior`, `Electrical`, `Plumbing`, `Structural`, `Govt Approval`, `Raw DWG`, plus custom categories), rolled up on both the Project and Client detail pages.
+- Full **Financial Summary** linking quoted subtotal/discount/GST, progress invoices, total received, outstanding balance, and Final GST Bill settlement workflow.
 
-## Per-payment receipts + quotation reference on bills (this revision)
+### 4. Billing, Payments, Receipts & Reminders
+- Short daily invoice IDs (`INV-YYMMDD-NNN`) with automatic quotation pricing breakdown when untouched or clean progress billing details when customized.
+- Partial payment recording with optional **payment proof screenshots** and auto-generated **Receipt PDFs** for every installment.
+- **Final GST Bill** workflow once full quoted amount is received, consolidating the quotation breakdown and all project payments.
+- Dedicated **Reminders** tab and dashboard alerts for upcoming and overdue payment installments, plus a persistent **Notification Center** where **Clear / Mark as Read** stays cleared across page reloads and devices.
 
-- The **Generate New Bill** page and the **bill detail page** (for regular,
-  non-final bills too now) both show a **Quotation Reference** panel —
-  Subtotal, Discount, GST, and Total Amount straight from the linked
-  quotation — for context, without adding any of that onto the bill's own
-  total.
-- **Every payment now gets its own Receipt PDF**, generated automatically
-  the moment it's recorded. If a bill is paid across several installments,
-  each installment has its own downloadable receipt (Amount Received in
-  words, running Total Paid to Date / Balance Due for that bill) alongside
-  the uploaded screenshot. Payment History now has separate "Screenshot" and
-  "Receipt PDF" columns.
-- The Final GST Bill continues to reproduce the full quotation pricing
-  breakdown plus the consolidated payment history for the whole project.
+### 5. Modular Role-Based Access Control (RBAC)
+- Manage team accounts from **Team** with module-level permissions (`None`, `Read`, `Read / Write`) across Clients, Quotations, Projects, Bills, Reports, Settings, Team, and Backup.
+- **Quotation Only** preset:
+  - Can view, create, and edit Clients (**cannot delete** Clients).
+  - Hides `Projects` and `Outstanding` columns, KPIs, filters (`With Active Projects`, `With Dues`, `No Projects`), and related sorts on Clients.
+  - Cannot convert quotations into projects (blocked in both UI and server).
+  - Hides quotation total amounts on the main **Quotations** list and keeps monetary amounts hidden on the **Dashboard**.
 
-## Bill PDF restructuring (this revision)
+### 6. Dashboard, Privacy & Appearance
+- Date-range filters (`7 / 30 / 90 days`, `YTD`, `12 months`, `All Time`, custom range) with revenue trends, payment methods, quotation funnel, and bill status insights.
+- **Light / Dark / System** theme toggle and an **Eye (privacy blur)** toggle to mask financial figures in shared spaces, with firm-wide defaults in Settings.
 
-- **No Due Date anywhere on a bill** — removed from the PDF entirely (it was
-  already gone from the web form).
-- **Progress bills** no longer show a "Bill Breakdown" / GST table in the
-  PDF. Instead there's a simple "Billing Details" table — just the line
-  item(s) you typed (e.g. "Advance payment") and a TOTAL AMOUNT row, no
-  GST/Subtotal — followed by an **Amount in Words** line, then Payment
-  History, then Total Paid to Date / Balance Due.
-- **The Final GST Bill** is the one place that still shows a full "Bill
-  Breakdown", and it now reproduces the *exact* pricing table from the
-  linked quotation (items, Items Total, Discount, Subtotal, GST, TOTAL
-  AMOUNT) — same layout as the quotation PDF itself — with Amount in Words,
-  then the **consolidated Payment History for every payment across the
-  whole project**, then Total Paid to Date / Balance Due (₹0.00).
-- Quotation PDFs also gained an Amount in Words line under the pricing
-  table.
+### 7. Backup & Restore (Local ZIP + Optional Google Drive)
+- Full **ZIP Backup & Restore** compatible with both legacy and current backups (preserves database records, firm branding assets, client site photos, project drawings, RBAC rules, notification dismissals, custom client presets, and extended client site metadata).
+- Optional **Google Drive Backup** (least-privilege `drive.file` scope) with both **scheduled auto-backup** and an on-the-fly **Back Up Now to Drive** button.
 
-## Billing refinements (this revision)
+---
 
-- **Invoice IDs** are now short and meaningful: `INV-YYMMDD-Count`, e.g.
-  `INV-260719-001`, `INV-260719-002` — a running count that resets each day.
-- **Project Financial Summary** now shows the quotation's own Subtotal,
-  Discount, and GST lines above Quoted Amount / Total Billed / the numbered
-  Payment list / Total Received / Outstanding.
-- **Generate New Bill**: the prefilled line item (description *and* amount)
-  is fully editable again — nothing is locked. A read-only "Quotation
-  Reference" panel (Subtotal / Discount / GST / Total Amount) is shown above
-  it for context, and the GST Rate field is gone entirely when a
-  quotation/project is linked, since GST is already accounted for there.
-- **Bill Breakdown, restructured:**
-  - Regular (progress) bills no longer show a Bill Breakdown card. Instead,
-    the top of the page shows a prominent **Amount Received** card
-    (paid / total, with a progress bar and balance) next to Record a
-    Payment, followed by Payment History with a Sum of Payments row, and a
-    closing Total Paid to Date / Bill Amount / Balance Due summary.
-  - The **Final GST Bill** is the only place that still shows a full Bill
-    Breakdown (Amount, Subtotal, Discount, GST, Total Amount — pulled from
-    the quotation), followed by the **consolidated Payment History for the
-    whole project** (every payment from every progress bill), and a closing
-    Total Paid to Date / Balance Due (₹0.00) summary.
+## Tech Stack
 
-## Earlier enhancement batch
+- **Runtime:** Node.js 20+ (TypeScript, ESM)
+- **Web Server & Views:** Express 4, EJS templates, `express-session` (PostgreSQL session store)
+- **Database:** PostgreSQL 14+ with Drizzle ORM (`drizzle-orm/node-postgres`, `drizzle-kit`)
+- **Documents & Files:** PDFKit, `pdfjs-dist` (bundled locally), ExcelJS, AdmZip, Multer
+- **Auth & Security:** `bcryptjs` password hashing, server-side sessions, modular RBAC middleware
+- **Optional Integrations:** Nodemailer (SMTP Email), WhatsApp links/API, Google Drive API (`drive.file`)
 
-- **Login screen.** Default username `admin` / password `ArchSpace@2026`.
-  Change it any time from **Settings → Login Credentials** (works on a live
-  database). The very first defaults live in `db.py`
-  (`DEFAULT_ADMIN_USERNAME` / `DEFAULT_ADMIN_PASSWORD`) but only take effect
-  before the database has ever been created — after that, use Settings.
-- **Client export** (Settings → Clients page → Export ▾) as `.xlsx` or `.pdf`,
-  with every client's contact info, project type, quote/project counts and
-  outstanding balance.
-- **Client detail page** now shows a full "Site & Project Requirement
-  Details" panel (everything captured at client creation), a "Client Since"
-  date, and a "Created" column on the client list.
-- **Drawings & Project Files** now roll up onto the client page too, grouped
-  project-by-project, in addition to living on each project's own page.
-- **Quotation version field removed** from the form, detail view and PDF.
-- **Discounts** (percent or flat amount) on quotations, applied before GST
-  and shown as its own line on the quotation and its PDF.
-- **GST-inclusive checkbox** on quotations — check it and the number you
-  type is treated as the final, tax-inclusive total; subtotal & GST are
-  reverse-calculated from it.
-- **Financial Summary redesign** on the project page: Quoted Amount, Total
-  Billed (always equal to the quoted amount), each invoice listed as
-  "Payment 1 / Payment 2 / …", Total Received, and Outstanding.
-- **Billing line items are no longer typed in by hand** when a bill is
-  raised against a project/quotation — the amount is read-only and pulled
-  from the remaining quoted balance (enforced server-side too). The Due
-  Date field was removed from the bill form.
-- **Final GST Bill workflow.** Once a project's full quoted amount has been
-  invoiced *and* received, a "Review & Generate Final GST Bill" button
-  appears on the project page — review the consolidated numbers, then
-  generate the final tax invoice.
-- **Payment screenshots.** Recording a payment now accepts a screenshot of
-  the transaction; the bill's Payment History has a "View" link per payment
-  that opens it.
-- **Search** by client name or ID added to the Quotations Ledger, Projects,
-  and Bills & Invoices list pages.
-- **New ID formats:** Quotations `QTDDMMYYHHMMSS`, Projects
-  `PRJDDMMYYHHMMSS`, Clients `CL<mobile number>`, Invoices
-  `INV-HHMMSSYYMMMDD`.
-- **Dashboard overhaul:** the Financial Year filter is gone, replaced by a
-  date-range picker (7/30/90 days, YTD, 12 months, all-time, or a custom
-  range) plus Monthly Revenue Trend, Yearly Revenue, Monthly Average,
-  Payment Methods, Quotation Funnel, and Bill Status charts.
-- **Light / Dark / System theme toggle** (top right) with a firm-wide
-  default settable in Settings → Dashboard Defaults.
-- **"Eye" toggle** (top right, 👁️) to blur all revenue/payment figures across
-  the app for privacy in shared spaces — with a firm-wide default (shown or
-  hidden) also in Settings → Dashboard Defaults.
+---
 
-## What's new in this revision
+## Project Layout
 
-- **Per-client folder structure.** Creating a client immediately creates a
-  folder for them on disk (`Name_ClientID`), with `Quotations/`, `Bills/`,
-  and `Projects/` subfolders. Every quotation PDF, bill PDF, and project file
-  is saved inside that client's own folder tree — nothing lives in one big
-  flat dump anymore.
-- **Project drawing uploads.** Each project has a Drawings section with
-  categories (Interior, Exterior, Electrical, Plumbing, Structural, Govt
-  Approval, Raw DWG — plus you can add your own category on the fly). Upload
-  multiple files at once per category; view, download, or delete them from
-  the project page. Files are stored under
-  `client_data/<Client>/Projects/<ProjectID>/Drawings/<Category>/`.
-  Uploaded images are validated with Pillow so a corrupt file can't crash
-  anything.
-- **Searchable client picker.** The quotation and bill forms now use a
-  type-ahead combobox instead of a giant dropdown — shows your most
-  recently added clients by default, live-searches by name/mobile/ID as you
-  type.
-- **Timestamp-based quotation IDs** — `QT-DDMMYY-HHMMSS`, e.g.
-  `QT-170726-143205`. *(Superseded above — quotation IDs are now
-  `QTDDMMYYHHMMSS` with no separators.)*
-- **Quotation → Project → Bill money flow.** When you raise a bill against a
-  project, it now pulls the full contract amount straight from the linked
-  quotation and pre-fills it as a single line item with GST set to 0% (the
-  quotation already included GST, so it isn't re-applied). You can still
-  edit the amount before saving. Record payments against it over time —
-  each one reduces the balance due and appears in the bill's payment
-  history and PDF. Once the balance hits zero the bill's status flips to
-  **Paid** and its PDF becomes the final receipt, with every payment listed.
-- **Payment reminders.** On any unpaid bill, schedule an expected
-  installment (amount + due date + note). Reminders show up on the main
-  dashboard sorted by due date (overdue ones highlighted), and you can
-  change the date, mark one received, or cancel it — payments made through
-  the normal "record a payment" flow also auto-clear matching pending
-  reminders.
-- **Dashboard: Project Collections + period filters.** A new table shows,
-  per project, the quoted amount vs. billed vs. collected vs. pending — so
-  you can see at a glance which projects still have money outstanding. A
-  filter bar lets you switch between All Time, a specific Financial Year
-  (Apr–Mar), or a specific month, and the revenue/quotation/bill/new-client
-  counters update accordingly; the revenue chart always shows the relevant
-  financial year's 12 months.
-- **Client photo zoom.** Clicking the uploaded site photo on a client's page
-  opens the full-size image in a new tab.
-- **Cross-linking.** Every quotation now has its own detail page, and the
-  client profile's Quotations/Projects/Bills stat cards and table rows link
-  straight to the matching record.
-- **PDF wording** — quotations say "Client:" and bills say "Invoice To:"
-  instead of "Bill To:" on both.
-- **Rebranded to ArchSpace**, with a small inline SVG logo in the header
-  that links back to the dashboard.
-
-## Bug fixes
-
-- **Settings "Save" button not working properly.** The old settings page had
-  the "Remove logo" / "Remove signature" buttons inside their own
-  `<form>` elements *nested inside* the main settings `<form>`. Nested
-  forms aren't valid HTML — browsers silently close the outer form when
-  they hit the inner one, which meant the final Save button ended up
-  outside the form it was supposed to submit and did nothing. Fixed by
-  removing those nested forms entirely; logo/signature removal is now a
-  small AJAX call from a plain button, and the Save button submits its own
-  single, un-nested form correctly.
-- **Long folder/file names breaking on unzip (Windows).** The project root
-  is now a short name (`archspace/` instead of `architecture_firm_suite/`),
-  client folder names are capped and slugified (`FirstLast_ClientID`,
-  ~30 chars), drawing category folder names are similarly capped, and
-  uploaded filenames are sanitized and shortened before saving. Combined,
-  this keeps every path in the project well under Windows' ~260-character
-  path limit even several folders deep.
-
-## Tech stack
-
-- **Backend:** Flask (blueprints per module), SQLite (via stdlib `sqlite3`)
-- **PDFs:** ReportLab
-- **Frontend:** Jinja2 templates + Tailwind CDN + Chart.js CDN (no build step)
-- **Image validation:** Pillow
-
-## Project layout
-
-```
+```text
 archspace/
-├── app.py                     # App factory, firm-asset routes, entrypoint
-├── config.py                   # Paths & upload limits
-├── db.py                       # Connection helper, schema init, ID generation
-├── schema.sql                   # Full DB schema
-├── requirements.txt
-├── blueprints/
-│   ├── dashboard.py             # Analytics + FY/month filters
-│   ├── users.py                 # Client CRM + folder tree + search API
-│   ├── quotations.py            # Builder + workflow + detail page + conversion
-│   ├── projects.py              # Tracking + milestones + drawing files
-│   ├── bills.py                  # Billing + payments + reminders
-│   └── admin.py                   # Firm settings
-├── utils/
-│   ├── helpers.py                # Formatting, status badges, FY/month math
-│   ├── storage.py                 # Per-client folder tree, filename safety
-│   ├── pdf_common.py              # Shared PDF styles/footer/watermark
-│   ├── pdf_quotation.py           # Quotation PDF renderer
-│   └── pdf_bill.py                 # Bill PDF renderer
-├── templates/                     # Jinja2 templates (Tailwind classes)
-├── static/js/client_picker.js      # Searchable client combobox widget
-├── instance/                        # SQLite DB lives here (created at runtime)
-├── assets/                           # Firm logo / signature
-└── client_data/                       # Every client's Quotations/Bills/Projects
-    └── _unassigned/                    # Quotations not linked to a CRM client
+├── server.ts                    # Express server, static/font/PDF.js mounts, routes
+├── package.json
+├── tsconfig.json
+├── .env.example                 # Template for local/offline environment variables
+├── assets/fonts/                # Bundled open-licensed PDF fonts (Lora, Instrument Sans)
+├── public/                      # Static public assets
+├── static/js/                   # Client-side scripts (picker, share, Drive backup, etc.)
+├── views/                       # EJS templates (dashboard, users, quotations, projects, bills, admin, team)
+└── src/
+    ├── client_meta.ts           # Extended Client Site & Project metadata + PDF spec builder
+    ├── store.ts                 # In-memory typed store synced to PostgreSQL
+    ├── rbac.ts                  # Modular role presets & permission helpers
+    ├── middleware.ts            # Auth, session, RBAC, and template locals
+    ├── notifications.ts         # Persistent notification feed & per-account clear state
+    ├── pdf.ts                   # Quotation, Bill, Final GST Bill, Receipt & Directory PDFs
+    ├── excel.ts                 # Excel (.xlsx) export builders
+    ├── backup.ts                # Backward-compatible ZIP/JSON/CSV backup & restore
+    ├── gdrive.ts                # Optional Google Drive backup integration
+    ├── comms.ts                 # Email (SMTP) & WhatsApp messaging helpers
+    ├── helpers.ts               # Formatting, validation, badges, activity logging
+    ├── pagination.ts            # Shared pagination & date-range helpers
+    ├── templates.ts             # PDF & Email template registry
+    ├── db/
+    │   ├── index.ts             # PostgreSQL connection pool & Drizzle instance
+    │   ├── schema.ts            # PostgreSQL schema definition
+    │   ├── drizzle.config.ts    # Drizzle Kit configuration
+    │   ├── session-store.ts     # PostgreSQL Express session store
+    │   └── sync.ts              # DB hydration & incremental persistence middleware
+    └── routes/
+        ├── auth.ts
+        ├── dashboard.ts
+        ├── users.ts
+        ├── quotations.ts
+        ├── projects.ts
+        ├── bills.ts
+        ├── reminders.ts
+        ├── reports.ts
+        ├── accounts.ts
+        └── admin.ts
 ```
 
-## Setup
+---
+
+## Running Offline in a Local Environment
+
+### Quick Start (1 Command — Zero Setup, No Database Needed)
+
+After downloading or cloning the project (with **Node.js 20+** installed), start everything with **one command**:
+
+- **Windows:** double-click **`start.bat`** (or run `start.bat` in Command Prompt / PowerShell)
+- **macOS / Linux:** run **`./start.sh`**
+- **Any OS (terminal):** run **`npm run local`** (or `node start.mjs`)
+
+The launcher automatically:
+1. Checks your Node.js version.
+2. Runs `npm install` on first launch if `node_modules/` is missing.
+3. Creates `.env` with a secure random `SECRET_KEY` if missing.
+4. Builds the app (`npm run build`) if needed.
+5. Starts ArchSpace in **Local Offline Mode** (saving all records, sessions, uploads, and branding files automatically inside `./data/` — no PostgreSQL installation required).
+6. Opens **http://127.0.0.1:3000** in your default browser.
+
+> Use `npm run local -- --build` (or `./start.sh --build`) to force a fresh rebuild after pulling code updates.
+> Set `NO_OPEN=1` to skip auto-opening the browser.
+
+### Optional: Running with Local PostgreSQL
+
+If you prefer PostgreSQL instead of the built-in `./data/` local offline store, fill in `SQL_HOST`, `SQL_USER`, `SQL_PASSWORD`, and `SQL_DB_NAME` in `.env` — ArchSpace automatically switches to PostgreSQL whenever `SQL_HOST` and `SQL_DB_NAME` are set.
+
+### Prerequisites (PostgreSQL Mode)
+- **Node.js 20+** (`node -v`) — recommended because `server.ts` loads `.env` natively via `process.loadEnvFile()`.
+- **PostgreSQL 14+** running locally (`psql --version`).
+
+### 1. Create a Local PostgreSQL Database
+Connect to your local PostgreSQL server and create a database (and optionally a dedicated user):
+
+```sql
+CREATE DATABASE archspace;
+```
+
+*(Using the default `postgres` superuser works fine for single-machine offline setups.)*
+
+### 2. Install Dependencies
+Run this once while online (or copy an already-installed `node_modules/` folder for fully air-gapped machines):
 
 ```bash
-cd archspace
-python3 -m venv venv
-source venv/bin/activate        # Windows: venv\Scripts\activate
-pip install -r requirements.txt
-python app.py
+npm install
 ```
 
-Then open **http://127.0.0.1:5000**. The SQLite database, default settings,
-and folder structure are created automatically on first run.
+### 3. Configure `.env`
+Copy `.env.example` to `.env` and fill in your local PostgreSQL details:
 
-## Suggested first steps
+```bash
+cp .env.example .env
+```
 
-1. Go to **Settings** and fill in your company name, GSTIN, bank details,
-   and upload your logo + signature.
-2. Add a **Client** — their folder tree is created immediately.
-3. Build a **Quotation** for them, mark it **Sent**, then **Accepted**.
-4. Click **→ Convert to Project**. Default milestones are ready to check
-   off, and you can start uploading drawings by category.
-5. From the project page, click **New Bill** — the full quoted amount
-   pre-fills automatically. Record payments as they come in; schedule
-   payment reminders for planned installments.
-6. Check the **Dashboard** — filter by financial year or month, and see
-   the Project Collections table and upcoming reminders.
+Example `.env` for local offline use:
 
-## Notes & design decisions
+```env
+PORT=3000
+SECRET_KEY=replace-with-a-long-random-secret-string
 
-- No authentication layer, per request — this runs as a single internal
-  workspace tool. Put it behind a reverse proxy with basic auth (or add
-  `flask-login`) before exposing it beyond your own machine.
-- A client's folder is created once, at signup, and stays fixed even if you
-  edit their name later (only the displayed name in the UI changes) — this
-  avoids having to rewrite every stored file path if a name is corrected.
-- Deletion is intentionally guarded: you can't delete a client with
-  projects/bills, a project with bills, a bill with recorded payments, or a
-  quotation that's already been converted. Files on disk are left in place
-  even after deleting a database record, in case you need them back.
-- All money fields are stored as plain `REAL` in SQLite and formatted with
-  Python on display; there's no currency/locale conversion beyond the ₹
-  symbol used in templates.
+# Runtime PostgreSQL connection
+SQL_HOST=127.0.0.1
+SQL_USER=postgres
+SQL_PASSWORD=your_local_pg_password
+SQL_DB_NAME=archspace
+
+# Used only when pushing schema with drizzle-kit
+SQL_ADMIN_USER=postgres
+SQL_ADMIN_PASSWORD=your_local_pg_password
+```
+
+> **Tip:** Generate a strong `SECRET_KEY` locally with:
+> `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`
+
+### 4. Push the Database Schema (First Time Only)
+Create all required tables in your local PostgreSQL database:
+
+```bash
+npx drizzle-kit push --config=src/db/drizzle.config.ts
+```
+
+*(On subsequent runs, you only need to re-run this if `src/db/schema.ts` changes.)*
+
+### 5. Start the App
+
+**Development mode:**
+```bash
+npm run dev
+```
+
+**Production / daily office mode (faster & compiled):**
+```bash
+npm run build
+npm start
+```
+
+Open **http://127.0.0.1:3000** in your browser.
+To access it from phones/tablets on the same office Wi-Fi, open `http://<your-computer-local-ip>:3000`.
+
+### 6. Default Login Credentials
+- **Username:** `admin`
+- **Password:** `ArchSpace@2026`
+
+Change the password immediately after first login under **Settings → Login Credentials** (and add team accounts under **Team**).
+
+---
+
+### Offline Notes & Optional Internet Features
+- **Core features work 100% offline:** Login, Client CRM, customizable presets, Quotations, Projects, Drawings, Bills, Payments, Receipts, Reminders, Notifications, PDF generation, PDF.js preview, Excel exports, and local ZIP Backup & Restore all run locally without external APIs.
+- **Bundled local assets:** PDF fonts (`assets/fonts/`) and `pdfjs-dist` viewer files are served locally from the server—no internet is needed for PDF rendering or previews.
+- **Features that require internet (optional):**
+  - Sending Email via external SMTP
+  - Sending WhatsApp messages / opening `wa.me` links
+  - Google Drive Auto-Backup / On-the-Fly Drive uploads
+- **Migrating existing data to offline local:** Download a **ZIP Backup** from your hosted instance and upload it under **Backup & Restore** on your local instance—all clients, site details, custom presets, quotations, projects, drawings, bills, payments, branding assets, and team roles restore seamlessly.
+
+### Quick Troubleshooting
+- **`SQL_HOST` / `SQL_ADMIN_USER` error during `drizzle-kit push`:** Confirm `.env` exists in the project root and contains `SQL_HOST`, `SQL_DB_NAME`, `SQL_ADMIN_USER`, and `SQL_ADMIN_PASSWORD`.
+- **Database connection refused:** Ensure the local PostgreSQL service is running (`sudo systemctl status postgresql` on Linux, `brew services list` on macOS, or **Services** on Windows) and `SQL_HOST=127.0.0.1`.
+- **Port 3000 already in use:** Set `PORT=3001` in `.env` and restart.
+- **Session logged out on restart:** Always set a fixed `SECRET_KEY` in `.env` so sessions persist across server restarts.
+
+---
+
+## Suggested First Steps
+
+1. Sign in as `admin`, change your password, and fill in company details, GSTIN, bank info, logo, and signature in **Settings**.
+2. Add a **Client** with their **Site & Project Details** (tap presets or save custom ones with **`+ Add`**).
+3. Build a **Quotation**—relevant client site specs are pulled in automatically on the Quotation page and its PDF.
+4. Mark it **Sent → Accepted**, then click **→ Convert to Project**.
+5. Manage milestones, drawings, and synced **Site & Project Profile** details on the Project page, then generate bills, record payments, schedule **Reminders**, and download **Receipt PDFs**.
+6. Configure **Team** roles if other staff need restricted access (such as **Quotation Only**).
+7. Take regular **ZIP Backups** (locally or optionally to Google Drive).

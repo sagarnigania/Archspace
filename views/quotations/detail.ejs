@@ -106,6 +106,7 @@
   </section>
   <section class="as-card p-5">
     <h2 class="text-sm font-bold text-slate-900 mb-3">Project Requirements</h2>
+    <% const _hasClientSite = (typeof client_site_specs !== 'undefined' && client_site_specs && client_site_specs.length); %>
     <% if (specs && specs.length) { %>
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
       <% specs.forEach(function(s) { %>
@@ -115,7 +116,27 @@
       </div>
       <% }); %>
     </div>
-    <% } else { %><p class="text-sm text-slate-400">No specs recorded.</p><% } %>
+    <% } else if (!_hasClientSite) { %>
+    <p class="text-sm text-slate-400">No specs recorded.</p>
+    <% } %>
+    <% if (_hasClientSite) { %>
+    <div class="<%= (specs && specs.length) ? 'mt-4 pt-3 border-t border-slate-200/80' : '' %>">
+      <div class="flex items-center justify-between gap-2 mb-2">
+        <p class="text-[10.5px] font-bold uppercase tracking-wider text-slate-400">From Client Profile · Included in PDF</p>
+        <% if (quote.user_id && canRead('clients')) { %>
+        <a href="/users/<%= quote.user_id %>" class="text-[11px] font-semibold text-blue-600 hover:underline">Edit Client →</a>
+        <% } %>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+        <% client_site_specs.forEach(function(pair) { %>
+        <div class="rounded-lg border border-slate-200/70 bg-slate-50/60 px-3 py-2">
+          <span class="block text-slate-400 font-semibold uppercase text-[9.5px]"><%= pair[0] %></span>
+          <span class="text-slate-800 font-medium mt-0.5 block"><%= pair[1] %></span>
+        </div>
+        <% }); %>
+      </div>
+    </div>
+    <% } %>
   </section>
 </div>
 
