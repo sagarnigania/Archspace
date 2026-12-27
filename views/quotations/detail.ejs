@@ -68,7 +68,7 @@
       <form action="/quotations/<%= quote.quote_id %>/status" method="POST"><input type="hidden" name="status" value="accepted"><button class="as-btn-emerald py-1.5 text-xs min-h-[36px]">Accept</button></form>
       <form action="/quotations/<%= quote.quote_id %>/status" method="POST"><input type="hidden" name="status" value="rejected"><button class="inline-flex items-center min-h-[36px] px-3.5 py-1.5 rounded-[10px] bg-red-600 hover:bg-red-700 text-white text-xs font-semibold">Reject</button></form>
       <% } %>
-      <% if (quote.status === 'accepted' && !quote.converted_to_project) { %>
+      <% if (canWrite('projects') && quote.status === 'accepted' && !quote.converted_to_project) { %>
       <form action="/quotations/<%= quote.quote_id %>/convert" method="POST"><button class="as-btn-primary py-1.5 text-xs min-h-[36px]">→ Convert to Project</button></form>
       <% } %>
     </div>

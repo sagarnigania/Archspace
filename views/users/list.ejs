@@ -31,16 +31,28 @@
   </div>
 </div>
 
-<!-- KPI Summary Strip -->
-<div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
+<%
+const showProjects = canRead('projects');
+const showBills = canRead('bills');
+const showQuotes = canRead('quotations');
+const kpiCount = 1 + (showProjects ? 1 : 0) + (showBills ? 2 : 0);
+const kpiGridCls = kpiCount === 4 ? 'grid-cols-2 lg:grid-cols-4' : kpiCount === 3 ? 'grid-cols-1 sm:grid-cols-3' : kpiCount === 2 ? 'grid-cols-2' : 'grid-cols-1 sm:max-w-xs';
+const tableCols = 4 + (showQuotes ? 1 : 0) + (showProjects ? 1 : 0) + (showBills ? 1 : 0);
+%>
+
+<!-- KPI Summary Strip (RBAC-filtered) -->
+<div class="grid <%= kpiGridCls %> gap-3 mb-5">
   <a href="<%= page_href({ filter: '', page: 1 }) %>" class="as-card p-4 hover:border-slate-300 transition-colors <%= !filter_mode ? 'ring-1 ring-[#1D3557]/20 dark:ring-blue-400/30' : '' %>">
     <p class="text-xs font-medium text-slate-500">Total Clients</p>
     <p class="text-2xl font-bold text-slate-900 tabular-nums mt-1"><%= kpis.total %></p>
   </a>
+  <% if (showProjects) { %>
   <a href="<%= page_href({ filter: 'active_projects', page: 1 }) %>" class="as-card p-4 hover:border-slate-300 transition-colors <%= filter_mode === 'active_projects' ? 'ring-1 ring-blue-500/40' : '' %>">
     <p class="text-xs font-medium text-slate-500">With Active Projects</p>
     <p class="text-2xl font-bold text-blue-700 tabular-nums mt-1"><%= kpis.with_active_projects %></p>
   </a>
+  <% } %>
+  <% if (showBills) { %>
   <a href="<%= page_href({ filter: 'with_dues', page: 1 }) %>" class="as-card p-4 hover:border-red-300 transition-colors <%= filter_mode === 'with_dues' ? 'ring-1 ring-red-400/40' : '' %>">
     <p class="text-xs font-medium text-slate-500">Clients With Dues</p>
     <p class="text-2xl font-bold <%= kpis.with_dues > 0 ? 'text-red-600' : 'text-emerald-700' %> tabular-nums mt-1"><%= kpis.with_dues %></p>
@@ -49,16 +61,25 @@
     <p class="text-xs font-medium text-slate-500">Total Outstanding</p>
     <p class="text-xl sm:text-2xl font-bold tabular-nums fin-figure mt-1 <%= kpis.total_outstanding > 0 ? 'text-red-600' : 'text-emerald-700' %>">₹<%= Number(kpis.total_outstanding || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 }) %></p>
   </div>
+  <% } %>
 </div>
 
 <!-- Filter & Search Bar -->
 <div class="as-card p-3.5 sm:p-4 mb-5 space-y-3">
+  <% if (showProjects || showBills) { %>
   <div class="as-tab-bar no-scrollbar">
     <a href="<%= page_href({ filter: '', page: 1 }) %>" class="as-tab <%= !filter_mode ? 'is-active' : '' %>">All <span class="ml-1 opacity-70 tabular-nums"><%= kpis.total %></span></a>
+    <% if (showProjects) { %>
     <a href="<%= page_href({ filter: 'active_projects', page: 1 }) %>" class="as-tab <%= filter_mode === 'active_projects' ? 'is-active' : '' %>">Active Projects <span class="ml-1 opacity-70 tabular-nums"><%= kpis.with_active_projects %></span></a>
+    <% } %>
+    <% if (showBills) { %>
     <a href="<%= page_href({ filter: 'with_dues', page: 1 }) %>" class="as-tab <%= filter_mode === 'with_dues' ? 'is-active' : '' %>">With Dues <span class="ml-1 opacity-70 tabular-nums"><%= kpis.with_dues %></span></a>
+    <% } %>
+    <% if (showProjects) { %>
     <a href="<%= page_href({ filter: 'no_projects', page: 1 }) %>" class="as-tab <%= filter_mode === 'no_projects' ? 'is-active' : '' %>">No Projects</a>
+    <% } %>
   </div>
+  <% } %>
   <form method="get" action="/users" class="flex flex-col md:flex-row gap-2">
     <input type="hidden" name="filter" value="<%= filter_mode %>">
     <input type="hidden" name="per_page" value="<%= pagination.per_page %>">
@@ -79,8 +100,12 @@
         <option value="newest" <%= sort_mode === 'newest' ? 'selected' : '' %>>Newest First</option>
         <option value="oldest" <%= sort_mode === 'oldest' ? 'selected' : '' %>>Oldest First</option>
         <option value="name" <%= sort_mode === 'name' ? 'selected' : '' %>>Name A–Z</option>
+        <% if (showBills) { %>
         <option value="outstanding" <%= sort_mode === 'outstanding' ? 'selected' : '' %>>Highest Due</option>
+        <% } %>
+        <% if (showProjects) { %>
         <option value="projects" <%= sort_mode === 'projects' ? 'selected' : '' %>>Most Projects</option>
+        <% } %>
       </select>
       <button type="submit" class="as-btn-secondary shrink-0">Apply</button>
       <% if (search_q || filter_mode || project_type_filter || sort_mode !== 'newest') { %>
@@ -104,10 +129,12 @@
             <p class="text-[11px] font-mono text-blue-600"><%= u.user_id %><% if (u.project_type) { %> <span class="font-sans text-slate-400">· <%= u.project_type %></span><% } %></p>
           </div>
         </div>
+        <% if (showBills) { %>
         <div class="text-right shrink-0 fin-figure">
           <p class="text-[10.5px] text-slate-400">Due</p>
           <p class="text-sm font-bold tabular-nums <%= u.outstanding > 0 ? 'text-red-600' : 'text-emerald-700' %>">₹<%= Number(u.outstanding || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 }) %></p>
         </div>
+        <% } %>
       </a>
       <div class="pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2 text-xs">
         <div class="flex items-center gap-1.5">
@@ -128,7 +155,11 @@
           </a>
           <% } %>
         </div>
-        <span class="shrink-0 tabular-nums font-semibold text-slate-500"><%= u.quote_count %>Q · <%= u.project_count %>P</span>
+        <% if (showQuotes || showProjects) { %>
+        <span class="shrink-0 tabular-nums font-semibold text-slate-500">
+          <% if (showQuotes) { %><%= u.quote_count %> <%= u.quote_count === 1 ? 'Quote' : 'Quotes' %><% } %><% if (showQuotes && showProjects) { %> · <% } %><% if (showProjects) { %><%= u.project_count %>P<% } %>
+        </span>
+        <% } %>
       </div>
     </div>
     <% }); %>
@@ -148,10 +179,10 @@
         <tr>
           <th class="px-5 py-3">Client</th>
           <th class="px-4 py-3">Contact</th>
-          <th class="px-4 py-3">Project / Site</th>
-          <th class="px-3 py-3 text-center">Quotes</th>
-          <th class="px-3 py-3 text-center">Projects</th>
-          <th class="px-4 py-3 text-right">Outstanding</th>
+          <th class="px-4 py-3">Site / Type</th>
+          <% if (showQuotes) { %><th class="px-3 py-3 text-center">Quotes</th><% } %>
+          <% if (showProjects) { %><th class="px-3 py-3 text-center">Projects</th><% } %>
+          <% if (showBills) { %><th class="px-4 py-3 text-right">Outstanding</th><% } %>
           <th class="px-5 py-3 text-right">Quick Actions</th>
         </tr>
       </thead>
@@ -177,11 +208,17 @@
               <span class="text-slate-800 font-medium"><%= u.project_type || '—' %></span>
               <% if (u.site_location) { %><span class="block text-slate-400 truncate max-w-[180px]"><%= u.site_location %></span><% } %>
             </td>
+            <% if (showQuotes) { %>
             <td class="px-3 py-3 text-center text-xs font-semibold tabular-nums"><%= u.quote_count %></td>
+            <% } %>
+            <% if (showProjects) { %>
             <td class="px-3 py-3 text-center text-xs font-semibold tabular-nums">
               <%= u.project_count %><% if (u.active_project_count > 0) { %><span class="block text-[10px] text-emerald-700"><%= u.active_project_count %> active</span><% } %>
             </td>
+            <% } %>
+            <% if (showBills) { %>
             <td class="px-4 py-3 text-right font-mono text-xs font-bold fin-figure whitespace-nowrap <%= u.outstanding > 0 ? 'text-red-600' : 'text-emerald-700' %>">₹<%= Number(u.outstanding || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) %></td>
+            <% } %>
             <td class="px-5 py-3 text-right whitespace-nowrap">
               <div class="inline-flex items-center gap-1.5">
                 <% if (u.mobile) { %>
@@ -199,7 +236,7 @@
           </tr>
           <% }); %>
         <% } else { %>
-          <tr><td colspan="7" class="px-5 py-10 text-center text-sm text-slate-400">No clients match your current filters.</td></tr>
+          <tr><td colspan="<%= tableCols %>" class="px-5 py-10 text-center text-sm text-slate-400">No clients match your current filters.</td></tr>
         <% } %>
       </tbody>
     </table>
@@ -223,7 +260,7 @@
     </div>
     <form action="/users/save" method="POST" enctype="multipart/form-data" novalidate class="p-5 sm:p-6 space-y-4 text-xs">
       <input type="hidden" name="action_type" value="create">
-      <%- include('./_form_fields', { form_prefix: 'add_cl', is_edit: false, form_state: form_state, client: null }) %>
+      <%- include('./_form_fields', { form_prefix: 'add_cl', is_edit: false, form_state: form_state, client: null, client_presets: client_presets }) %>
       <div class="pt-2 flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
         <button type="button" onclick="closeAddClientModal()" class="as-btn-secondary w-full sm:w-auto">Cancel</button>
         <button type="submit" class="as-btn-primary w-full sm:w-auto px-6">Save Client</button>

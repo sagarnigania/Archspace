@@ -10,7 +10,7 @@ import {
   todayStr,
   toFloat,
 } from "../helpers.js";
-import { adminOnly, currentRole, currentUsername, requireModule } from "../middleware.js";
+import { adminOnly, currentRole, currentUsername, hasModuleAccess, requireModule } from "../middleware.js";
 import { buildQuotationPdfBuffer } from "../pdf.js";
 import { sendEmailWithConfig, sendWhatsappWithConfig } from "../comms.js";
 import { buildQueryHref, DATE_RANGE_OPTIONS, paginate, resolveDateRangeWindow } from "../pagination.js";
@@ -70,9 +70,18 @@ router.get("/", requireModule("quotations", "read"), (req, res) => {
     );
   }
 
-  if (sortMode === "amount_high") rows.sort((a, b) => b.total_amount - a.total_amount);
-  else if (sortMode === "amount_low") rows.sort((a, b) => a.total_amount - b.total_amount);
-  else if (sortMode === "oldest") rows.sort((a, b) => a.created_at.localeCompare(b.created_at));
+  const canSeeTotals =
+    currentRole(req) === "admin" ||
+    hasModuleAccess(req, "bills", "read") ||
+    hasModuleAccess(req, "reports", "read");
+  const effectiveSort =
+    !canSeeTotals && (sortMode === "amount_high" || sortMode === "amount_low")
+      ? "newest"
+      : sortMode;
+
+  if (effectiveSort === "amount_high") rows.sort((a, b) => b.total_amount - a.total_amount);
+  else if (effectiveSort === "amount_low") rows.sort((a, b) => a.total_amount - b.total_amount);
+  else if (effectiveSort === "oldest") rows.sort((a, b) => a.created_at.localeCompare(b.created_at));
   else rows.sort((a, b) => b.created_at.localeCompare(a.created_at));
 
   const pagination = paginate(rows, req.query.page, req.query.per_page, 12);
@@ -92,9 +101,10 @@ router.get("/", requireModule("quotations", "read"), (req, res) => {
     counts,
     date_range_options: DATE_RANGE_OPTIONS,
     date_range: dateWin.key,
-    sort_mode: sortMode,
+    sort_mode: effectiveSort,
     status_filter: statusFilter,
     search_q: searchQ,
+    show_totals: canSeeTotals,
     page_href: (overrides: Record<string, string | number | null | undefined>) =>
       buildQueryHref("/quotations", queryParams, overrides),
   });
@@ -572,6 +582,10 @@ router.post("/:qid/reject-send", adminOnly, (req, res) => {
 });
 
 router.post("/:qid/convert", requireModule("quotations", "write"), (req, res) => {
+  if (!hasModuleAccess(req, "projects", "write")) {
+    addFlash(req, "error", "You don't have permission to convert quotations into projects.");
+    return res.redirect(req.get("Referrer") || "/quotations");
+  }
   const qid = String(req.params.qid);
   const quote = db.quotations.get(qid);
   if (!quote) {

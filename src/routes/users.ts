@@ -12,6 +12,116 @@ const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 12 
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
+const CLIENT_PRESETS_CONFIG_KEY = "client_form_presets";
+type ClientPresetGroup = "project_types" | "site_areas" | "site_directions" | "note_tags";
+
+const DEFAULT_CLIENT_PRESETS: Record<ClientPresetGroup, string[]> = {
+  project_types: [
+    "Residential Villa",
+    "Apartment Interior",
+    "Commercial Office",
+    "Retail Showroom",
+    "Renovation & Remodel",
+    "Farmhouse",
+    "Hospitality / Cafe",
+    "Duplex / Row House",
+    "Clinic / Hospital",
+  ],
+  site_areas: [
+    "800 sq.ft",
+    "1,000 sq.ft",
+    "1,200 sq.ft",
+    "1,500 sq.ft",
+    "2,000 sq.ft",
+    "2,400 sq.ft",
+    "3,000 sq.ft",
+    "4,000 sq.ft",
+    "5,000 sq.ft",
+  ],
+  site_directions: [
+    "East Facing",
+    "North Facing",
+    "West Facing",
+    "South Facing",
+    "North-East Facing",
+    "North-West Facing",
+    "South-East Facing",
+    "South-West Facing",
+  ],
+  note_tags: [
+    "Modern Contemporary",
+    "Minimalist",
+    "Neo-Classical",
+    "Vaastu Compliant",
+    "Turnkey Execution",
+    "Design Only",
+    "3D Renders Required",
+    "Budget-Conscious",
+    "Urgent Timeline",
+  ],
+};
+
+function getClientFormPresets(): Record<ClientPresetGroup, string[]> {
+  let saved: Partial<Record<ClientPresetGroup, unknown>> = {};
+  const raw = db.systemConfig.get(CLIENT_PRESETS_CONFIG_KEY);
+  if (raw) {
+    try {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        saved = parsed as Partial<Record<ClientPresetGroup, unknown>>;
+      }
+    } catch {
+      saved = {};
+    }
+  }
+  const mergeGroup = (key: ClientPresetGroup): string[] => {
+    const out: string[] = [];
+    const seen = new Set<string>();
+    const add = (val: unknown) => {
+      const s = String(val ?? "").trim().slice(0, 60);
+      if (!s) return;
+      const norm = s.toLowerCase();
+      if (seen.has(norm)) return;
+      seen.add(norm);
+      out.push(s);
+    };
+    DEFAULT_CLIENT_PRESETS[key].forEach(add);
+    if (Array.isArray(saved[key])) (saved[key] as unknown[]).forEach(add);
+    return out;
+  };
+  return {
+    project_types: mergeGroup("project_types"),
+    site_areas: mergeGroup("site_areas"),
+    site_directions: mergeGroup("site_directions"),
+    note_tags: mergeGroup("note_tags"),
+  };
+}
+
+function addClientFormPreset(group: ClientPresetGroup, value: string): Record<ClientPresetGroup, string[]> {
+  const clean = value.trim().replace(/\s+/g, " ").slice(0, 60);
+  if (!clean) return getClientFormPresets();
+  const raw = db.systemConfig.get(CLIENT_PRESETS_CONFIG_KEY);
+  let saved: Record<string, string[]> = {};
+  if (raw) {
+    try {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        saved = parsed as Record<string, string[]>;
+      }
+    } catch {
+      saved = {};
+    }
+  }
+  const current = Array.isArray(saved[group]) ? saved[group] : [];
+  const defaultsLower = new Set(DEFAULT_CLIENT_PRESETS[group].map((v) => v.toLowerCase()));
+  const existingLower = new Set(current.map((v) => String(v).toLowerCase()));
+  if (!defaultsLower.has(clean.toLowerCase()) && !existingLower.has(clean.toLowerCase())) {
+    saved[group] = [...current, clean].slice(-30);
+    db.systemConfig.set(CLIENT_PRESETS_CONFIG_KEY, JSON.stringify(saved));
+  }
+  return getClientFormPresets();
+}
+
 function digitsOnly(val: string): string {
   return val.replace(/\D/g, "");
 }
@@ -96,11 +206,23 @@ function userStats(userId: string) {
 }
 
 router.get("/", requireModule("clients", "read"), (req, res) => {
+  const canProjects = hasModuleAccess(req, "projects", "read");
+  const canBills = hasModuleAccess(req, "bills", "read");
   const searchQ = String(req.query.q || "").trim();
-  const filterMode = String(req.query.filter || "");
+  let filterMode = String(req.query.filter || "");
   const projectTypeFilter = String(req.query.project_type || "").trim();
-  const sortMode = String(req.query.sort || "newest");
+  let sortMode = String(req.query.sort || "newest");
   const qLower = searchQ.toLowerCase();
+
+  // Enforce RBAC on project/due filters & sorting so restricted roles cannot query by URL
+  if (!canProjects && (filterMode === "active_projects" || filterMode === "no_projects")) {
+    filterMode = "";
+  }
+  if (!canBills && filterMode === "with_dues") {
+    filterMode = "";
+  }
+  if (!canProjects && sortMode === "projects") sortMode = "newest";
+  if (!canBills && sortMode === "outstanding") sortMode = "newest";
 
   const allEnriched = Array.from(db.users.values()).map((u) => ({
     ...u,
@@ -114,9 +236,9 @@ router.get("/", requireModule("clients", "read"), (req, res) => {
 
   const kpis = {
     total: allEnriched.length,
-    with_active_projects: allEnriched.filter((u) => u.active_project_count > 0).length,
-    with_dues: allEnriched.filter((u) => u.outstanding > 0.01).length,
-    total_outstanding: allEnriched.reduce((s, u) => s + Math.max(0, u.outstanding), 0),
+    with_active_projects: canProjects ? allEnriched.filter((u) => u.active_project_count > 0).length : 0,
+    with_dues: canBills ? allEnriched.filter((u) => u.outstanding > 0.01).length : 0,
+    total_outstanding: canBills ? allEnriched.reduce((s, u) => s + Math.max(0, u.outstanding), 0) : 0,
   };
 
   let filtered = [...allEnriched];
@@ -177,7 +299,26 @@ router.get("/", requireModule("clients", "read"), (req, res) => {
     project_type_filter: projectTypeFilter,
     sort_mode: sortMode,
     form_state: formState,
+    client_presets: getClientFormPresets(),
   });
+});
+
+router.post("/api/presets", requireModule("clients", "write"), (req, res) => {
+  if (req.get("X-Requested-With") !== "fetch") {
+    return res.status(403).json({ ok: false, error: "Invalid request header." });
+  }
+  const allowed: ClientPresetGroup[] = ["project_types", "site_areas", "site_directions", "note_tags"];
+  const group = String(req.body?.group || "") as ClientPresetGroup;
+  const value = String(req.body?.value || "").trim();
+  if (!allowed.includes(group)) {
+    return res.status(400).json({ ok: false, error: "Invalid preset group." });
+  }
+  if (value.length < 2 || value.length > 60) {
+    return res.status(400).json({ ok: false, error: "Preset value must be between 2 and 60 characters." });
+  }
+  const presets = addClientFormPreset(group, value);
+  logActivity(req, "update", "client", null, `Added client form preset (${group}: ${value}).`);
+  return res.json({ ok: true, group, value, presets });
 });
 
 router.get("/api/search", (req, res) => {
@@ -436,6 +577,7 @@ router.get("/:uid", requireModule("clients", "read"), (req, res) => {
     outstanding: totalBilled - totalPaid,
     drawings_by_project: drawingsByProject,
     form_state: formState,
+    client_presets: getClientFormPresets(),
   });
 });
 

@@ -41,8 +41,10 @@
       <select name="sort" onchange="this.form.submit()" aria-label="Sort quotations" class="px-3 py-2 border rounded-lg text-sm bg-white flex-1 sm:flex-none sm:w-40">
         <option value="newest" <%= sort_mode === 'newest' ? 'selected' : '' %>>Newest First</option>
         <option value="oldest" <%= sort_mode === 'oldest' ? 'selected' : '' %>>Oldest First</option>
+        <% if (show_totals) { %>
         <option value="amount_high" <%= sort_mode === 'amount_high' ? 'selected' : '' %>>Highest Amount</option>
         <option value="amount_low" <%= sort_mode === 'amount_low' ? 'selected' : '' %>>Lowest Amount</option>
+        <% } %>
       </select>
       <button type="submit" class="as-btn-secondary shrink-0">Apply</button>
       <% if (search_q || status_filter || date_range || sort_mode !== 'newest') { %>
@@ -65,7 +67,9 @@
         </a>
         <div class="text-right shrink-0">
           <span class="inline-block px-2 py-0.5 rounded-md border text-[10.5px] font-semibold <%= q.badge.classes %>"><%= q.badge.label %></span>
+          <% if (show_totals) { %>
           <p class="font-mono text-sm font-bold text-emerald-700 fin-figure mt-1.5">₹<%= Number(q.total_amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) %></p>
+          <% } %>
         </div>
       </div>
       <% if (q.approval_status === 'pending') { %>
@@ -81,7 +85,7 @@
         </a>
         <button type="button" class="js-share-doc as-btn-secondary py-1.5 px-2.5 min-h-[38px]" aria-label="Share quotation"
           data-title="Quotation <%= q.quote_id %>"
-          data-text="Quotation <%= q.quote_id %> for <%= q.client_name %> (Total: INR <%= Number(q.total_amount || 0).toFixed(2) %>)"
+          data-text="Quotation <%= q.quote_id %> for <%= q.client_name %>"
           data-url="/quotations/<%= q.quote_id %>"
           data-pdf-url="/quotations/<%= q.quote_id %>/download"
           data-filename="<%= q.quote_id %>.pdf">
@@ -93,7 +97,7 @@
         <% if (canWrite('quotations') && whatsapp_enabled) { %>
         <button type="button" class="js-send-whatsapp as-btn-secondary py-1.5 px-2.5 min-h-[38px] text-emerald-700" data-preview-url="/quotations/<%= q.quote_id %>/whatsapp/preview" data-send-url="/quotations/<%= q.quote_id %>/whatsapp" data-label="Quotation <%= q.quote_id %>" aria-label="WhatsApp"><%- include('../partials/icons', { icon: 'whatsapp', cls: 'w-4 h-4' }) %></button>
         <% } %>
-        <% if (canWrite('quotations') && q.status === 'accepted' && !q.converted_to_project) { %>
+        <% if (canWrite('quotations') && canWrite('projects') && q.status === 'accepted' && !q.converted_to_project) { %>
         <form action="/quotations/<%= q.quote_id %>/convert" method="POST"><button class="as-btn-emerald py-1.5 px-3 text-xs min-h-[38px]">→ Project</button></form>
         <% } %>
       </div>
@@ -116,7 +120,7 @@
           <th class="px-5 py-3">Quote #</th>
           <th class="px-4 py-3">Client</th>
           <th class="px-4 py-3">Dates</th>
-          <th class="px-4 py-3 text-right">Total</th>
+          <% if (show_totals) { %><th class="px-4 py-3 text-right">Total</th><% } %>
           <th class="px-4 py-3">Status</th>
           <th class="px-5 py-3 text-right">Actions</th>
         </tr>
@@ -134,7 +138,9 @@
               <span class="block text-slate-700"><%= q.quote_date %></span>
               <span class="text-[11px] text-red-600">Valid <%= q.valid_until %></span>
             </td>
+            <% if (show_totals) { %>
             <td class="px-4 py-3.5 text-right font-mono font-bold text-emerald-700 fin-figure whitespace-nowrap">₹<%= Number(q.total_amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) %></td>
+            <% } %>
             <td class="px-4 py-3.5 whitespace-nowrap">
               <span class="px-2 py-0.5 rounded-md border text-[10.5px] font-semibold <%= q.badge.classes %>"><%= q.badge.label %></span>
               <% if (q.approval_status === 'pending') { %><span class="block mt-1 text-[10px] font-semibold text-amber-700">Pending approval</span><% } %>
@@ -151,7 +157,7 @@
                 </a>
                 <button type="button" class="js-share-doc inline-flex items-center justify-center border border-slate-200 hover:bg-slate-100 text-slate-600 py-1.5 px-2 rounded-md" title="Share quotation"
                   data-title="Quotation <%= q.quote_id %>"
-                  data-text="Quotation <%= q.quote_id %> for <%= q.client_name %> (Total: INR <%= Number(q.total_amount || 0).toFixed(2) %>)"
+                  data-text="Quotation <%= q.quote_id %> for <%= q.client_name %>"
                   data-url="/quotations/<%= q.quote_id %>"
                   data-pdf-url="/quotations/<%= q.quote_id %>/download"
                   data-filename="<%= q.quote_id %>.pdf">
@@ -178,7 +184,7 @@
                   <form action="/quotations/<%= q.quote_id %>/status" method="POST"><input type="hidden" name="status" value="accepted"><button class="bg-emerald-600 hover:bg-emerald-700 text-white text-[10.5px] font-semibold py-1.5 px-2 rounded-md">Accept</button></form>
                   <form action="/quotations/<%= q.quote_id %>/status" method="POST"><input type="hidden" name="status" value="rejected"><button class="bg-red-600 hover:bg-red-700 text-white text-[10.5px] font-semibold py-1.5 px-2 rounded-md">Reject</button></form>
                   <% } %>
-                  <% if (q.status === 'accepted' && !q.converted_to_project) { %>
+                  <% if (canWrite('projects') && q.status === 'accepted' && !q.converted_to_project) { %>
                   <form action="/quotations/<%= q.quote_id %>/convert" method="POST"><button class="bg-indigo-600 hover:bg-indigo-700 text-white text-[10.5px] font-semibold py-1.5 px-2 rounded-md">→ Project</button></form>
                   <% } else if (q.converted_to_project) { %>
                   <span class="text-[11px] text-indigo-600 font-semibold px-1">Converted</span>
@@ -192,7 +198,7 @@
           </tr>
           <% }); %>
         <% } else { %>
-          <tr><td colspan="6" class="px-5 py-10 text-center text-sm text-slate-400">No quotations match your current filters.</td></tr>
+          <tr><td colspan="<%= show_totals ? 6 : 5 %>" class="px-5 py-10 text-center text-sm text-slate-400">No quotations match your current filters.</td></tr>
         <% } %>
       </tbody>
     </table>

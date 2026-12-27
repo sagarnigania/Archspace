@@ -31,7 +31,7 @@ export const RBAC_MODULES: ModuleMeta[] = [
     key: "quotations",
     label: "Quotations",
     shortLabel: "Quotations",
-    description: "Create, edit, PDF, share & convert quotations",
+    description: "Create, edit, PDF & share quotations (project conversion requires Projects access)",
   },
   {
     key: "projects",
@@ -72,10 +72,10 @@ export const ROLE_PRESETS: RolePreset[] = [
   {
     key: "quotation_manager",
     label: "Quotation Only",
-    description: "Full access to Quotations and read-only Client directory",
+    description: "Manage Quotations; view, add & edit Clients (no delete, projects, or billing)",
     baseRole: "editor",
     perms: {
-      clients: "read",
+      clients: "write",
       quotations: "write",
       projects: "none",
       bills: "none",
