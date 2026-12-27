@@ -103,20 +103,89 @@ const dKpiGrid = dKpiCount >= 4 ? 'grid-cols-2 lg:grid-cols-4' : dKpiCount === 3
 </div>
 <% } %>
 
-<section id="profile-section" class="as-card p-5 mb-6 scroll-mt-16">
-  <h2 class="text-sm font-bold text-slate-900 mb-4">Site &amp; Project Requirements</h2>
-  <div class="grid grid-cols-2 md:grid-cols-4 gap-4 text-xs">
-    <div><p class="text-slate-400 font-semibold uppercase text-[10.5px]">Project Type</p><p class="text-slate-900 font-medium mt-0.5 text-sm"><%= user.project_type || '—' %></p></div>
-    <div><p class="text-slate-400 font-semibold uppercase text-[10.5px]">Site Location</p><p class="text-slate-900 font-medium mt-0.5 text-sm"><%= user.site_location || '—' %></p></div>
-    <div><p class="text-slate-400 font-semibold uppercase text-[10.5px]">Site Footprint Area</p><p class="text-slate-900 font-medium mt-0.5 text-sm"><%= user.site_area || '—' %></p></div>
-    <div><p class="text-slate-400 font-semibold uppercase text-[10.5px]">Site Direction</p><p class="text-slate-900 font-medium mt-0.5 text-sm"><%= user.site_direction || '—' %></p></div>
-    <div><p class="text-slate-400 font-semibold uppercase text-[10.5px]">Alternate Mobile</p><p class="text-slate-900 font-medium mt-0.5 text-sm tabular-nums"><%= user.alt_mobile || '—' %></p></div>
-    <div><p class="text-slate-400 font-semibold uppercase text-[10.5px]">Client Since</p><p class="text-slate-900 font-medium mt-0.5 text-sm tabular-nums"><%= (user.created_at || '').slice(0, 10) %></p></div>
-    <div class="col-span-2"><p class="text-slate-400 font-semibold uppercase text-[10.5px]">Address</p><p class="text-slate-900 font-medium mt-0.5 text-sm"><%= user.address || '—' %></p></div>
-    <div class="col-span-2 md:col-span-4"><p class="text-slate-400 font-semibold uppercase text-[10.5px]">Requirements / Notes</p><p class="text-slate-700 mt-0.5 text-sm whitespace-pre-wrap"><%= user.notes || '—' %></p></div>
+<%
+const _meta = (typeof site_meta !== 'undefined' && site_meta) ? site_meta : {};
+const _scopeTags = String(_meta.scope_of_work || '').split(',').map(s => s.trim()).filter(Boolean);
+const _roomTags = String(_meta.rooms_spaces || '').split(',').map(s => s.trim()).filter(Boolean);
+const _visitBadge = _meta.site_visit_status === 'Completed'
+  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+  : _meta.site_visit_status === 'Scheduled'
+    ? 'bg-blue-50 text-blue-700 border-blue-200'
+    : _meta.site_visit_status === 'Pending Visit'
+      ? 'bg-amber-50 text-amber-700 border-amber-200'
+      : 'bg-slate-100 text-slate-600 border-slate-200';
+%>
+<section id="profile-section" class="as-card p-5 mb-6 scroll-mt-16 space-y-5">
+  <div class="flex flex-wrap items-center justify-between gap-2">
+    <h2 class="text-sm font-bold text-slate-900">Site &amp; Project Requirements</h2>
+    <% if (_meta.site_visit_status) { %>
+    <span class="px-2.5 py-0.5 rounded-md border text-[11px] font-semibold <%= _visitBadge %>">
+      Site Visit: <%= _meta.site_visit_status %><% if (_meta.site_visit_date) { %> · <%= _meta.site_visit_date %><% } %>
+    </span>
+    <% } %>
   </div>
+
+  <!-- Project Scope & Program -->
+  <div class="rounded-xl border border-slate-200/80 bg-slate-50/50 p-4 space-y-3">
+    <p class="text-[10.5px] font-bold uppercase tracking-wider text-slate-400">Project Scope &amp; Program</p>
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4 text-xs">
+      <div><p class="text-slate-400 font-semibold uppercase text-[10px]">Project Type</p><p class="text-slate-900 font-medium mt-0.5 text-sm"><%= user.project_type || '—' %></p></div>
+      <div><p class="text-slate-400 font-semibold uppercase text-[10px]">Floors / Levels</p><p class="text-slate-900 font-medium mt-0.5 text-sm"><%= _meta.floors_levels || '—' %></p></div>
+      <div><p class="text-slate-400 font-semibold uppercase text-[10px]">Parking</p><p class="text-slate-900 font-medium mt-0.5 text-sm"><%= _meta.parking_requirement || '—' %></p></div>
+      <div><p class="text-slate-400 font-semibold uppercase text-[10px]">Property Status</p><p class="text-slate-900 font-medium mt-0.5 text-sm"><%= _meta.property_status || '—' %></p></div>
+      <% if (_scopeTags.length) { %>
+      <div class="col-span-2 md:col-span-4">
+        <p class="text-slate-400 font-semibold uppercase text-[10px] mb-1.5">Scope of Work</p>
+        <div class="flex flex-wrap gap-1.5">
+          <% _scopeTags.forEach(function(tag) { %>
+          <span class="px-2.5 py-0.5 rounded-md bg-white border border-slate-200 text-slate-700 text-[11px] font-medium"><%= tag %></span>
+          <% }); %>
+        </div>
+      </div>
+      <% } %>
+      <% if (_roomTags.length) { %>
+      <div class="col-span-2 md:col-span-4">
+        <p class="text-slate-400 font-semibold uppercase text-[10px] mb-1.5">Rooms / Key Spaces</p>
+        <div class="flex flex-wrap gap-1.5">
+          <% _roomTags.forEach(function(tag) { %>
+          <span class="px-2.5 py-0.5 rounded-md bg-blue-50/70 border border-blue-200/80 text-blue-800 text-[11px] font-medium"><%= tag %></span>
+          <% }); %>
+        </div>
+      </div>
+      <% } %>
+    </div>
+  </div>
+
+  <!-- Site Specifications -->
+  <div class="rounded-xl border border-slate-200/80 bg-slate-50/50 p-4 space-y-3">
+    <p class="text-[10.5px] font-bold uppercase tracking-wider text-slate-400">Site Specifications &amp; Location</p>
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4 text-xs">
+      <div><p class="text-slate-400 font-semibold uppercase text-[10px]">Site Footprint Area</p><p class="text-slate-900 font-medium mt-0.5 text-sm"><%= user.site_area || '—' %></p></div>
+      <div><p class="text-slate-400 font-semibold uppercase text-[10px]">Plot Dimensions</p><p class="text-slate-900 font-medium mt-0.5 text-sm"><%= _meta.plot_dimensions || '—' %></p></div>
+      <div><p class="text-slate-400 font-semibold uppercase text-[10px]">Site Direction</p><p class="text-slate-900 font-medium mt-0.5 text-sm"><%= user.site_direction || '—' %></p></div>
+      <div><p class="text-slate-400 font-semibold uppercase text-[10px]">Road Width</p><p class="text-slate-900 font-medium mt-0.5 text-sm"><%= _meta.road_width || '—' %></p></div>
+      <div class="col-span-2"><p class="text-slate-400 font-semibold uppercase text-[10px]">Site Location</p><p class="text-slate-900 font-medium mt-0.5 text-sm"><%= user.site_location || '—' %></p></div>
+      <div class="col-span-2"><p class="text-slate-400 font-semibold uppercase text-[10px]">Landmark / Access Notes</p><p class="text-slate-900 font-medium mt-0.5 text-sm"><%= _meta.site_landmark || '—' %></p></div>
+      <% if (_meta.existing_structure) { %>
+      <div class="col-span-2 md:col-span-4"><p class="text-slate-400 font-semibold uppercase text-[10px]">Existing Structure / Site Condition</p><p class="text-slate-900 font-medium mt-0.5 text-sm"><%= _meta.existing_structure %></p></div>
+      <% } %>
+    </div>
+  </div>
+
+  <!-- Planning, Contact & Notes -->
+  <div class="grid grid-cols-2 md:grid-cols-4 gap-4 text-xs px-1">
+    <div><p class="text-slate-400 font-semibold uppercase text-[10px]">Client Budget Range</p><p class="text-slate-900 font-medium mt-0.5 text-sm"><%= _meta.budget_range || '—' %></p></div>
+    <div><p class="text-slate-400 font-semibold uppercase text-[10px]">Target Timeline</p><p class="text-slate-900 font-medium mt-0.5 text-sm"><%= _meta.target_timeline || '—' %></p></div>
+    <div><p class="text-slate-400 font-semibold uppercase text-[10px]">Lead Source</p><p class="text-slate-900 font-medium mt-0.5 text-sm"><%= _meta.lead_source || '—' %></p></div>
+    <div><p class="text-slate-400 font-semibold uppercase text-[10px]">Visit Date</p><p class="text-slate-900 font-medium mt-0.5 text-sm tabular-nums"><%= _meta.site_visit_date || '—' %></p></div>
+    <div><p class="text-slate-400 font-semibold uppercase text-[10px]">Alternate Mobile</p><p class="text-slate-900 font-medium mt-0.5 text-sm tabular-nums"><%= user.alt_mobile || '—' %></p></div>
+    <div><p class="text-slate-400 font-semibold uppercase text-[10px]">Client Since</p><p class="text-slate-900 font-medium mt-0.5 text-sm tabular-nums"><%= (user.created_at || '').slice(0, 10) %></p></div>
+    <div class="col-span-2"><p class="text-slate-400 font-semibold uppercase text-[10px]">Mailing Address</p><p class="text-slate-900 font-medium mt-0.5 text-sm"><%= user.address || '—' %></p></div>
+    <div class="col-span-2 md:col-span-4"><p class="text-slate-400 font-semibold uppercase text-[10px]">Requirements / Notes</p><p class="text-slate-700 mt-0.5 text-sm whitespace-pre-wrap"><%= user.notes || '—' %></p></div>
+  </div>
+
   <% if (user.site_photo_path) { %>
-  <div class="mt-5 pt-4 border-t border-slate-200">
+  <div class="pt-4 border-t border-slate-200">
     <p class="text-slate-400 font-semibold uppercase text-[10.5px] mb-2">Site Attachment <span class="font-normal normal-case">(tap to view full size)</span></p>
     <a href="/users/<%= user.user_id %>/photo" target="_blank" rel="noopener">
       <img src="/users/<%= user.user_id %>/photo" alt="Site photo" class="w-full max-w-md rounded-lg border border-slate-200 hover:opacity-90 transition-opacity">
@@ -281,7 +350,7 @@ const dKpiGrid = dKpiCount >= 4 ? 'grid-cols-2 lg:grid-cols-4' : dKpiCount === 3
 
 <% if (canWrite('clients')) { %>
 <div id="edit_modal" class="hidden as-modal-backdrop" onclick="if(event.target===this) closeEditClientModal();">
-  <div class="as-modal-panel sm:max-w-2xl">
+  <div class="as-modal-panel sm:max-w-3xl">
     <div class="as-sheet-handle"></div>
     <div class="flex justify-between items-center px-5 py-4 border-b border-slate-200">
       <div>
@@ -295,7 +364,7 @@ const dKpiGrid = dKpiCount >= 4 ? 'grid-cols-2 lg:grid-cols-4' : dKpiCount === 3
     <form action="/users/save" method="POST" enctype="multipart/form-data" novalidate class="p-5 sm:p-6 space-y-4 text-xs">
       <input type="hidden" name="action_type" value="update">
       <input type="hidden" name="user_id" value="<%= user.user_id %>">
-      <%- include('./_form_fields', { form_prefix: 'edit_cl', is_edit: true, form_state: form_state, client: user, client_presets: client_presets }) %>
+      <%- include('./_form_fields', { form_prefix: 'edit_cl', is_edit: true, form_state: form_state, client: user, site_meta: site_meta, client_presets: client_presets }) %>
       <div class="pt-2 flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
         <button type="button" onclick="closeEditClientModal()" class="as-btn-secondary w-full sm:w-auto">Cancel</button>
         <button type="submit" class="as-btn-primary w-full sm:w-auto px-6">Save Changes</button>

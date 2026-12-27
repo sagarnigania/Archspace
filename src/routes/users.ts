@@ -13,7 +13,115 @@ const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 12 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 const CLIENT_PRESETS_CONFIG_KEY = "client_form_presets";
-type ClientPresetGroup = "project_types" | "site_areas" | "site_directions" | "note_tags";
+const CLIENT_SITE_META_PREFIX = "client_site_meta:";
+
+type ClientPresetGroup =
+  | "project_types"
+  | "site_areas"
+  | "site_directions"
+  | "note_tags"
+  | "scope_of_work"
+  | "plot_dimensions"
+  | "floors_levels"
+  | "road_widths"
+  | "property_statuses"
+  | "budget_ranges"
+  | "target_timelines"
+  | "lead_sources"
+  | "site_visit_statuses"
+  | "parking_options"
+  | "room_tags";
+
+const ALL_PRESET_GROUPS: ClientPresetGroup[] = [
+  "project_types",
+  "site_areas",
+  "site_directions",
+  "note_tags",
+  "scope_of_work",
+  "plot_dimensions",
+  "floors_levels",
+  "road_widths",
+  "property_statuses",
+  "budget_ranges",
+  "target_timelines",
+  "lead_sources",
+  "site_visit_statuses",
+  "parking_options",
+  "room_tags",
+];
+
+export interface ClientSiteMeta {
+  scope_of_work: string;
+  plot_dimensions: string;
+  floors_levels: string;
+  road_width: string;
+  property_status: string;
+  existing_structure: string;
+  parking_requirement: string;
+  rooms_spaces: string;
+  site_landmark: string;
+  budget_range: string;
+  target_timeline: string;
+  lead_source: string;
+  site_visit_status: string;
+  site_visit_date: string;
+}
+
+const EMPTY_SITE_META: ClientSiteMeta = {
+  scope_of_work: "",
+  plot_dimensions: "",
+  floors_levels: "",
+  road_width: "",
+  property_status: "",
+  existing_structure: "",
+  parking_requirement: "",
+  rooms_spaces: "",
+  site_landmark: "",
+  budget_range: "",
+  target_timeline: "",
+  lead_source: "",
+  site_visit_status: "",
+  site_visit_date: "",
+};
+
+const SITE_META_KEYS = Object.keys(EMPTY_SITE_META) as Array<keyof ClientSiteMeta>;
+
+function getClientSiteMeta(userId: string): ClientSiteMeta {
+  const raw = db.systemConfig.get(`${CLIENT_SITE_META_PREFIX}${userId}`);
+  if (!raw) return { ...EMPTY_SITE_META };
+  try {
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return { ...EMPTY_SITE_META };
+    }
+    const out: ClientSiteMeta = { ...EMPTY_SITE_META };
+    for (const k of SITE_META_KEYS) {
+      out[k] = String((parsed as Record<string, unknown>)[k] ?? "").trim();
+    }
+    return out;
+  } catch {
+    return { ...EMPTY_SITE_META };
+  }
+}
+
+function saveClientSiteMeta(userId: string, meta: ClientSiteMeta): void {
+  const key = `${CLIENT_SITE_META_PREFIX}${userId}`;
+  const hasAny = SITE_META_KEYS.some((k) => Boolean(meta[k]));
+  if (!hasAny) {
+    db.systemConfig.delete(key);
+    return;
+  }
+  db.systemConfig.set(key, JSON.stringify(meta));
+}
+
+function extractSiteMeta(body: Record<string, unknown>): ClientSiteMeta {
+  const out: ClientSiteMeta = { ...EMPTY_SITE_META };
+  for (const k of SITE_META_KEYS) {
+    const limit = k === "rooms_spaces" || k === "scope_of_work" || k === "site_landmark" || k === "existing_structure" ? 300 : 120;
+    out[k] = String(body[k] ?? "").trim().slice(0, limit);
+  }
+  return out;
+}
 
 const DEFAULT_CLIENT_PRESETS: Record<ClientPresetGroup, string[]> = {
   project_types: [
@@ -59,6 +167,109 @@ const DEFAULT_CLIENT_PRESETS: Record<ClientPresetGroup, string[]> = {
     "Budget-Conscious",
     "Urgent Timeline",
   ],
+  scope_of_work: [
+    "Architecture",
+    "Interior Design",
+    "Floor Planning",
+    "Structural Design",
+    "MEP / Electrical",
+    "3D Elevation / Renders",
+    "Landscape",
+    "Renovation",
+    "Turnkey Execution",
+    "Site Supervision",
+  ],
+  plot_dimensions: [
+    "20 ft × 40 ft",
+    "25 ft × 50 ft",
+    "30 ft × 40 ft",
+    "30 ft × 50 ft",
+    "40 ft × 60 ft",
+    "50 ft × 80 ft",
+    "Irregular Plot",
+  ],
+  floors_levels: [
+    "Ground Only",
+    "G+1",
+    "G+2",
+    "G+3",
+    "Stilt + 3",
+    "Basement + G+2",
+    "Single Floor / Flat",
+    "Duplex",
+  ],
+  road_widths: [
+    "20 ft Road",
+    "30 ft Road",
+    "40 ft Road",
+    "60 ft Road",
+    "Corner Plot (2 Roads)",
+    "Main Highway Frontage",
+  ],
+  property_statuses: [
+    "Empty Plot",
+    "Under Construction",
+    "Ready Possession",
+    "Existing Structure",
+    "Rented / Leased",
+    "Approval Pending",
+  ],
+  budget_ranges: [
+    "Under ₹10L",
+    "₹10L – ₹25L",
+    "₹25L – ₹50L",
+    "₹50L – ₹1Cr",
+    "₹1Cr – ₹2Cr",
+    "₹2Cr+",
+    "To Be Discussed",
+  ],
+  target_timelines: [
+    "Immediate",
+    "1–3 Months",
+    "3–6 Months",
+    "6–12 Months",
+    "12+ Months",
+    "Flexible",
+  ],
+  lead_sources: [
+    "Referral",
+    "Walk-in",
+    "Past Client",
+    "Instagram",
+    "Google Search",
+    "Website",
+    "Builder / Broker",
+    "Justdial / Directory",
+  ],
+  site_visit_statuses: [
+    "Pending Visit",
+    "Scheduled",
+    "Completed",
+    "Not Required",
+  ],
+  parking_options: [
+    "None",
+    "1 Car",
+    "2 Cars",
+    "3+ Cars",
+    "2 Cars + Bikes",
+    "Basement Parking",
+    "Stilt Parking",
+  ],
+  room_tags: [
+    "2 BHK",
+    "3 BHK",
+    "4 BHK",
+    "5+ BHK",
+    "Home Office",
+    "Pooja Room",
+    "Home Theatre",
+    "Terrace Garden",
+    "Lift / Elevator",
+    "Double-Height Living",
+    "Servant Quarter",
+    "Store / Utility",
+  ],
 };
 
 function getClientFormPresets(): Record<ClientPresetGroup, string[]> {
@@ -89,12 +300,11 @@ function getClientFormPresets(): Record<ClientPresetGroup, string[]> {
     if (Array.isArray(saved[key])) (saved[key] as unknown[]).forEach(add);
     return out;
   };
-  return {
-    project_types: mergeGroup("project_types"),
-    site_areas: mergeGroup("site_areas"),
-    site_directions: mergeGroup("site_directions"),
-    note_tags: mergeGroup("note_tags"),
-  };
+  const result = {} as Record<ClientPresetGroup, string[]>;
+  for (const g of ALL_PRESET_GROUPS) {
+    result[g] = mergeGroup(g);
+  }
+  return result;
 }
 
 function addClientFormPreset(group: ClientPresetGroup, value: string): Record<ClientPresetGroup, string[]> {
@@ -160,6 +370,10 @@ function validateClientFields(fields: Record<string, string>, file?: Express.Mul
 
   if (fields.email && !EMAIL_RE.test(fields.email)) {
     errors.email = "Enter a valid email address (e.g. name@domain.com).";
+  }
+
+  if (fields.site_visit_date && !/^\d{4}-\d{2}-\d{2}$/.test(fields.site_visit_date)) {
+    errors.site_visit_date = "Enter a valid visit date.";
   }
 
   if (file) {
@@ -253,11 +467,12 @@ router.get("/", requireModule("clients", "read"), (req, res) => {
     filtered = filtered.filter((u) => (u.project_type || "").trim() === projectTypeFilter);
   }
   if (qLower) {
-    filtered = filtered.filter((u) =>
-      `${u.first_name} ${u.last_name} ${u.user_id} ${u.mobile || ""} ${u.email || ""} ${u.site_location || ""} ${u.project_type || ""}`
+    filtered = filtered.filter((u) => {
+      const meta = getClientSiteMeta(u.user_id);
+      return `${u.first_name} ${u.last_name} ${u.user_id} ${u.mobile || ""} ${u.email || ""} ${u.site_location || ""} ${u.project_type || ""} ${meta.scope_of_work} ${meta.site_landmark} ${meta.property_status} ${meta.lead_source} ${meta.rooms_spaces}`
         .toLowerCase()
-        .includes(qLower)
-    );
+        .includes(qLower);
+    });
   }
 
   if (sortMode === "name") {
@@ -307,10 +522,9 @@ router.post("/api/presets", requireModule("clients", "write"), (req, res) => {
   if (req.get("X-Requested-With") !== "fetch") {
     return res.status(403).json({ ok: false, error: "Invalid request header." });
   }
-  const allowed: ClientPresetGroup[] = ["project_types", "site_areas", "site_directions", "note_tags"];
   const group = String(req.body?.group || "") as ClientPresetGroup;
   const value = String(req.body?.value || "").trim();
-  if (!allowed.includes(group)) {
+  if (!ALL_PRESET_GROUPS.includes(group)) {
     return res.status(400).json({ ok: false, error: "Invalid preset group." });
   }
   if (value.length < 2 || value.length > 60) {
@@ -385,13 +599,14 @@ router.post("/save", requireModule("clients", "write"), upload.single("dimension
     notes: String(req.body.notes || "").trim(),
   };
 
-  const errors = validateClientFields(fields, req.file);
+  const siteMeta = extractSiteMeta((req.body || {}) as Record<string, unknown>);
+  const errors = validateClientFields({ ...fields, site_visit_date: siteMeta.site_visit_date }, req.file);
   if (Object.keys(errors).length > 0) {
     const sess = getSession(req);
     sess.clientFormState = {
       mode: actionType,
       user_id: uidInput || undefined,
-      values: fields,
+      values: { ...fields, ...siteMeta },
       errors,
     };
     const firstMsg = Object.values(errors)[0];
@@ -429,6 +644,7 @@ router.post("/save", requireModule("clients", "write"), upload.single("dimension
     }
 
     Object.assign(existing, fields, { site_photo_path: photoPath, updated_at: now });
+    saveClientSiteMeta(uidInput, siteMeta);
     logActivity(req, "update", "client", uidInput, `Updated client ${fields.first_name} ${fields.last_name}.`);
     if (dupClient) {
       addFlash(req, "warning", `Note: Mobile number matches existing client ${dupClient.first_name} ${dupClient.last_name} (${dupClient.user_id}).`);
@@ -456,6 +672,7 @@ router.post("/save", requireModule("clients", "write"), upload.single("dimension
     created_at: now,
     updated_at: now,
   });
+  saveClientSiteMeta(uid, siteMeta);
 
   logActivity(req, "create", "client", uid, `Added new client ${fields.first_name} ${fields.last_name}.`);
   if (dupClient) {
@@ -474,7 +691,7 @@ router.get("/api/:uid", (req, res) => {
     return res.status(403).json({ error: "Access denied." });
   }
   const u = db.users.get(req.params.uid);
-  if (u) return res.json(u);
+  if (u) return res.json({ ...u, ...getClientSiteMeta(u.user_id) });
   return res.status(404).json({ error: "User not found" });
 });
 
@@ -499,6 +716,7 @@ router.post("/:uid/delete", adminOnly, (req, res) => {
     return res.redirect(`/users/${uid}`);
   }
   db.users.delete(uid);
+  db.systemConfig.delete(`${CLIENT_SITE_META_PREFIX}${uid}`);
   logActivity(req, "delete", "client", uid, "Deleted client.");
   addFlash(req, "success", "Client deleted. Their files on disk were left in place in case you need them back.");
   return res.redirect("/users");
@@ -566,9 +784,11 @@ router.get("/:uid", requireModule("clients", "read"), (req, res) => {
       : null;
   if (formState) delete sess.clientFormState;
 
+  const siteMeta = getClientSiteMeta(uid);
   res.render("users/detail", {
     active_tab: "users",
     user,
+    site_meta: siteMeta,
     quotes,
     projects,
     bills,

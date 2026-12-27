@@ -1,10 +1,12 @@
 <%
 const _fs = (typeof form_state !== 'undefined' && form_state) ? form_state : null;
-const _vals = (_fs && _fs.values) ? _fs.values : ((typeof client !== 'undefined' && client) ? client : {});
+const _baseClient = (typeof client !== 'undefined' && client && typeof client === 'object') ? client : {};
+const _baseMeta = (typeof site_meta !== 'undefined' && site_meta && typeof site_meta === 'object') ? site_meta : {};
+const _vals = (_fs && _fs.values) ? _fs.values : Object.assign({}, _baseClient, _baseMeta);
 const _errs = (_fs && _fs.errors) ? _fs.errors : {};
 const _prefix = (typeof form_prefix !== 'undefined' && form_prefix) ? form_prefix : 'cf';
 const _isEdit = (typeof is_edit !== 'undefined' && is_edit);
-const _existingPhoto = (_isEdit && typeof client !== 'undefined' && client && client.site_photo_path) ? `/users/${client.user_id}/photo` : '';
+const _existingPhoto = (_isEdit && _baseClient.site_photo_path) ? `/users/${_baseClient.user_id}/photo` : '';
 
 const _defaultPresets = {
   project_types: [
@@ -22,15 +24,50 @@ const _defaultPresets = {
   note_tags: [
     'Modern Contemporary', 'Minimalist', 'Neo-Classical', 'Vaastu Compliant',
     'Turnkey Execution', 'Design Only', '3D Renders Required', 'Budget-Conscious', 'Urgent Timeline'
+  ],
+  scope_of_work: [
+    'Architecture', 'Interior Design', 'Floor Planning', 'Structural Design',
+    'MEP / Electrical', '3D Elevation / Renders', 'Landscape', 'Renovation', 'Turnkey Execution', 'Site Supervision'
+  ],
+  plot_dimensions: [
+    '20 ft × 40 ft', '25 ft × 50 ft', '30 ft × 40 ft', '30 ft × 50 ft',
+    '40 ft × 60 ft', '50 ft × 80 ft', 'Irregular Plot'
+  ],
+  floors_levels: [
+    'Ground Only', 'G+1', 'G+2', 'G+3', 'Stilt + 3', 'Basement + G+2', 'Single Floor / Flat', 'Duplex'
+  ],
+  road_widths: [
+    '20 ft Road', '30 ft Road', '40 ft Road', '60 ft Road', 'Corner Plot (2 Roads)', 'Main Highway Frontage'
+  ],
+  property_statuses: [
+    'Empty Plot', 'Under Construction', 'Ready Possession', 'Existing Structure', 'Rented / Leased', 'Approval Pending'
+  ],
+  budget_ranges: [
+    'Under ₹10L', '₹10L – ₹25L', '₹25L – ₹50L', '₹50L – ₹1Cr', '₹1Cr – ₹2Cr', '₹2Cr+', 'To Be Discussed'
+  ],
+  target_timelines: [
+    'Immediate', '1–3 Months', '3–6 Months', '6–12 Months', '12+ Months', 'Flexible'
+  ],
+  lead_sources: [
+    'Referral', 'Walk-in', 'Past Client', 'Instagram', 'Google Search', 'Website', 'Builder / Broker', 'Justdial / Directory'
+  ],
+  site_visit_statuses: [
+    'Pending Visit', 'Scheduled', 'Completed', 'Not Required'
+  ],
+  parking_options: [
+    'None', '1 Car', '2 Cars', '3+ Cars', '2 Cars + Bikes', 'Basement Parking', 'Stilt Parking'
+  ],
+  room_tags: [
+    '2 BHK', '3 BHK', '4 BHK', '5+ BHK', 'Home Office', 'Pooja Room',
+    'Home Theatre', 'Terrace Garden', 'Lift / Elevator', 'Double-Height Living', 'Servant Quarter', 'Store / Utility'
   ]
 };
+
 const _rawPresets = (typeof client_presets !== 'undefined' && client_presets && typeof client_presets === 'object') ? client_presets : {};
-const _presets = {
-  project_types: Array.isArray(_rawPresets.project_types) && _rawPresets.project_types.length ? _rawPresets.project_types : _defaultPresets.project_types,
-  site_areas: Array.isArray(_rawPresets.site_areas) && _rawPresets.site_areas.length ? _rawPresets.site_areas : _defaultPresets.site_areas,
-  site_directions: Array.isArray(_rawPresets.site_directions) && _rawPresets.site_directions.length ? _rawPresets.site_directions : _defaultPresets.site_directions,
-  note_tags: Array.isArray(_rawPresets.note_tags) && _rawPresets.note_tags.length ? _rawPresets.note_tags : _defaultPresets.note_tags
-};
+const _presets = {};
+Object.keys(_defaultPresets).forEach(function(k) {
+  _presets[k] = (Array.isArray(_rawPresets[k]) && _rawPresets[k].length) ? _rawPresets[k] : _defaultPresets[k];
+});
 
 function fieldErr(k) { return _errs[k] || ''; }
 function inputCls(k) {
@@ -38,6 +75,29 @@ function inputCls(k) {
     ? 'w-full px-3 py-2 border border-red-400 bg-red-50/40 rounded-lg text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-red-200 focus:border-red-500 transition'
     : 'w-full px-3 py-2 border border-slate-200 bg-white rounded-lg text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-500 transition';
 }
+
+const _chipFieldGroups = {
+  scope: [
+    { key: 'project_types', name: 'project_type', label: 'Project Type', placeholder: 'e.g. Residential Villa', mode: 'single', addPlaceholder: 'New project type (e.g. Boutique Hotel)', addBtn: '+ Add preset', span: 2 },
+    { key: 'scope_of_work', name: 'scope_of_work', label: 'Scope of Work', placeholder: 'Select one or more services below', mode: 'multi', addPlaceholder: 'New service (e.g. Acoustic Design)', addBtn: '+ Add service', span: 2 },
+    { key: 'floors_levels', name: 'floors_levels', label: 'Floors / Levels', placeholder: 'e.g. G+2', mode: 'single', addPlaceholder: 'New floor config (e.g. Basement + G+3)', addBtn: '+ Add', span: 1 },
+    { key: 'parking_options', name: 'parking_requirement', label: 'Parking Requirement', placeholder: 'e.g. 2 Cars + Bikes', mode: 'single', addPlaceholder: 'New parking option (e.g. 4 Cars)', addBtn: '+ Add', span: 1 },
+    { key: 'room_tags', name: 'rooms_spaces', label: 'Rooms / Key Spaces', placeholder: 'Tap tags below or type space needs', mode: 'multi', addPlaceholder: 'New space (e.g. Swimming Pool)', addBtn: '+ Add space', span: 2 }
+  ],
+  site: [
+    { key: 'site_areas', name: 'site_area', label: 'Site Footprint Area', placeholder: 'e.g. 2,400 sq.ft', mode: 'single', addPlaceholder: 'New area (e.g. 6,500 sq.ft)', addBtn: '+ Add', span: 1 },
+    { key: 'plot_dimensions', name: 'plot_dimensions', label: 'Plot Dimensions (W × D)', placeholder: 'e.g. 40 ft × 60 ft', mode: 'single', addPlaceholder: 'New size (e.g. 35 ft × 70 ft)', addBtn: '+ Add', span: 1 },
+    { key: 'site_directions', name: 'site_direction', label: 'Site Facing / Direction', placeholder: 'e.g. North-East Facing', mode: 'single', addPlaceholder: 'New facing (e.g. Corner North-East)', addBtn: '+ Add', span: 1 },
+    { key: 'road_widths', name: 'road_width', label: 'Road Width / Frontage', placeholder: 'e.g. 30 ft Road', mode: 'single', addPlaceholder: 'New road width (e.g. 80 ft Road)', addBtn: '+ Add', span: 1 },
+    { key: 'property_statuses', name: 'property_status', label: 'Current Property Status', placeholder: 'e.g. Empty Plot', mode: 'single', addPlaceholder: 'New status (e.g. Under Demolition)', addBtn: '+ Add', span: 2 }
+  ],
+  planning: [
+    { key: 'budget_ranges', name: 'budget_range', label: 'Client Budget Range (Approx.)', placeholder: 'e.g. ₹25L – ₹50L', mode: 'single', addPlaceholder: 'New range (e.g. ₹3Cr – ₹5Cr)', addBtn: '+ Add', span: 1 },
+    { key: 'target_timelines', name: 'target_timeline', label: 'Target Timeline', placeholder: 'e.g. 3–6 Months', mode: 'single', addPlaceholder: 'New timeline (e.g. Festival Handover)', addBtn: '+ Add', span: 1 },
+    { key: 'site_visit_statuses', name: 'site_visit_status', label: 'Site Visit Status', placeholder: 'e.g. Pending Visit', mode: 'single', addPlaceholder: 'New status (e.g. Revisit Needed)', addBtn: '+ Add', span: 1 },
+    { key: 'lead_sources', name: 'lead_source', label: 'Lead / Referral Source', placeholder: 'e.g. Referral', mode: 'single', addPlaceholder: 'New source (e.g. Exhibition)', addBtn: '+ Add', span: 1 }
+  ]
+};
 %>
 
 <div class="space-y-4" data-client-form-root="<%= _prefix %>">
@@ -96,77 +156,111 @@ function inputCls(k) {
 
   <!-- Section 2: Site & Project Details -->
   <section class="rounded-xl border border-slate-200/90 bg-slate-50/40 p-4 space-y-4">
-    <div class="flex items-center justify-between gap-2 pb-2 border-b border-slate-200/70">
-      <div class="flex items-center gap-2.5">
-        <span class="w-6 h-6 rounded-md bg-slate-900 text-white text-[11px] font-bold flex items-center justify-center shrink-0">2</span>
+    <div class="flex items-center gap-2.5 pb-2 border-b border-slate-200/70">
+      <span class="w-6 h-6 rounded-md bg-slate-900 text-white text-[11px] font-bold flex items-center justify-center shrink-0">2</span>
+      <div>
+        <h4 class="text-xs font-bold uppercase tracking-wider text-slate-800">Site &amp; Project Details</h4>
+        <p class="text-[11px] text-slate-500">Tap presets to fill quickly, type custom values, or save reusable options with <span class="font-semibold text-slate-700">+ Add</span>.</p>
+      </div>
+    </div>
+
+    <!-- 2A: Project Scope & Space Program -->
+    <div class="rounded-lg border border-slate-200/80 bg-white p-3.5 space-y-3.5">
+      <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Project Scope &amp; Program</p>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+        <% _chipFieldGroups.scope.forEach(function(f) { %>
+        <div class="<%= f.span === 2 ? 'sm:col-span-2' : '' %> space-y-1.5" data-preset-block="<%= f.key %>">
+          <div class="flex items-center justify-between gap-2">
+            <label for="<%= _prefix %>_<%= f.name %>" class="text-[12px] font-semibold text-slate-700">
+              <%= f.label %>
+              <% if (f.mode === 'multi') { %><span class="text-[10px] font-normal text-slate-400 ml-1">(multi-select)</span><% } %>
+            </label>
+            <button type="button" data-preset-toggle="<%= f.key %>" class="text-[11px] font-semibold text-blue-600 hover:text-blue-800 transition shrink-0"><%= f.addBtn %></button>
+          </div>
+          <input id="<%= _prefix %>_<%= f.name %>" type="text" name="<%= f.name %>" value="<%= _vals[f.name] || '' %>" placeholder="<%= f.placeholder %>" class="<%= inputCls(f.name) %>">
+          <div class="flex flex-wrap gap-1.5" data-preset-list="<%= f.key %>" data-target-input="<%= _prefix %>_<%= f.name %>" data-mode="<%= f.mode %>">
+            <% _presets[f.key].forEach(function(item) { %>
+              <button type="button" data-preset-chip data-value="<%= item %>" class="px-2 py-0.5 rounded-md border text-[10.5px] font-medium transition cursor-pointer border-slate-200 bg-white text-slate-600 hover:bg-slate-100 hover:text-slate-900"><%= item %></button>
+            <% }); %>
+          </div>
+          <div class="hidden flex items-center gap-2 pt-0.5" data-preset-adder="<%= f.key %>">
+            <input type="text" maxlength="60" placeholder="<%= f.addPlaceholder %>" data-preset-input="<%= f.key %>" class="flex-1 px-2.5 py-1.5 border border-blue-200 bg-white rounded-md text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-500">
+            <button type="button" data-preset-save="<%= f.key %>" class="px-3 py-1.5 rounded-md bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 transition shrink-0">Save</button>
+            <button type="button" data-preset-cancel="<%= f.key %>" class="px-2 py-1.5 rounded-md text-slate-500 text-xs hover:text-slate-800 transition shrink-0">Cancel</button>
+          </div>
+        </div>
+        <% }); %>
+      </div>
+    </div>
+
+    <!-- 2B: Site Specifications & Location -->
+    <div class="rounded-lg border border-slate-200/80 bg-white p-3.5 space-y-3.5">
+      <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Site Specifications &amp; Location</p>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+        <% _chipFieldGroups.site.forEach(function(f) { %>
+        <div class="<%= f.span === 2 ? 'sm:col-span-2' : '' %> space-y-1.5" data-preset-block="<%= f.key %>">
+          <div class="flex items-center justify-between gap-2">
+            <label for="<%= _prefix %>_<%= f.name %>" class="text-[12px] font-semibold text-slate-700"><%= f.label %></label>
+            <button type="button" data-preset-toggle="<%= f.key %>" class="text-[11px] font-semibold text-blue-600 hover:text-blue-800 transition shrink-0"><%= f.addBtn %></button>
+          </div>
+          <input id="<%= _prefix %>_<%= f.name %>" type="text" name="<%= f.name %>" value="<%= _vals[f.name] || '' %>" placeholder="<%= f.placeholder %>" class="<%= inputCls(f.name) %>">
+          <div class="flex flex-wrap gap-1.5" data-preset-list="<%= f.key %>" data-target-input="<%= _prefix %>_<%= f.name %>" data-mode="<%= f.mode %>">
+            <% _presets[f.key].forEach(function(item) { %>
+              <button type="button" data-preset-chip data-value="<%= item %>" class="px-2 py-0.5 rounded-md border text-[10.5px] font-medium transition cursor-pointer border-slate-200 bg-white text-slate-600 hover:bg-slate-100 hover:text-slate-900"><%= item %></button>
+            <% }); %>
+          </div>
+          <div class="hidden flex items-center gap-2 pt-0.5" data-preset-adder="<%= f.key %>">
+            <input type="text" maxlength="60" placeholder="<%= f.addPlaceholder %>" data-preset-input="<%= f.key %>" class="flex-1 px-2.5 py-1.5 border border-blue-200 bg-white rounded-md text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-500">
+            <button type="button" data-preset-save="<%= f.key %>" class="px-3 py-1.5 rounded-md bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 transition shrink-0">Save</button>
+            <button type="button" data-preset-cancel="<%= f.key %>" class="px-2 py-1.5 rounded-md text-slate-500 text-xs hover:text-slate-800 transition shrink-0">Cancel</button>
+          </div>
+        </div>
+        <% }); %>
+
         <div>
-          <h4 class="text-xs font-bold uppercase tracking-wider text-slate-800">Site &amp; Project Details</h4>
-          <p class="text-[11px] text-slate-500">Tap a preset to fill quickly, type a custom value, or save a new preset with <span class="font-semibold text-slate-700">+ Add</span>.</p>
+          <label for="<%= _prefix %>_site_location" class="text-[12px] font-semibold text-slate-700 block mb-1">Site Location <span class="text-[10.5px] font-normal text-slate-400">(optional)</span></label>
+          <input id="<%= _prefix %>_site_location" type="text" name="site_location" value="<%= _vals.site_location || '' %>" placeholder="Plot / sector / locality / city" class="<%= inputCls('site_location') %>">
+        </div>
+        <div>
+          <label for="<%= _prefix %>_site_landmark" class="text-[12px] font-semibold text-slate-700 block mb-1">Landmark / Access Notes <span class="text-[10.5px] font-normal text-slate-400">(optional)</span></label>
+          <input id="<%= _prefix %>_site_landmark" type="text" name="site_landmark" value="<%= _vals.site_landmark || '' %>" placeholder="e.g. Near Metro Gate 2, gated lane" class="<%= inputCls('site_landmark') %>">
+        </div>
+        <div class="sm:col-span-2">
+          <label for="<%= _prefix %>_existing_structure" class="text-[12px] font-semibold text-slate-700 block mb-1">Existing Structure / Site Condition <span class="text-[10.5px] font-normal text-slate-400">(optional)</span></label>
+          <input id="<%= _prefix %>_existing_structure" type="text" name="existing_structure" value="<%= _vals.existing_structure || '' %>" placeholder="e.g. Vacant leveled plot, or 15-year-old 2-storey house for demolition" class="<%= inputCls('existing_structure') %>">
         </div>
       </div>
     </div>
 
-    <!-- Project Type -->
-    <div class="space-y-2" data-preset-block="project_types">
-      <div class="flex items-center justify-between gap-2">
-        <label for="<%= _prefix %>_project_type" class="text-[12px] font-semibold text-slate-700">Project Type</label>
-        <button type="button" data-preset-toggle="project_types" class="text-[11px] font-semibold text-blue-600 hover:text-blue-800 transition">+ Add preset</button>
-      </div>
-      <input id="<%= _prefix %>_project_type" type="text" name="project_type" value="<%= _vals.project_type || '' %>" placeholder="Select a preset below or type custom type" class="<%= inputCls('project_type') %>">
-      <div class="flex flex-wrap gap-1.5" data-preset-list="project_types" data-target-input="<%= _prefix %>_project_type" data-mode="single">
-        <% _presets.project_types.forEach(function(item) { %>
-          <button type="button" data-preset-chip data-value="<%= item %>" class="px-2.5 py-1 rounded-md border text-[11px] font-medium transition cursor-pointer border-slate-200 bg-white text-slate-600 hover:bg-slate-100 hover:text-slate-900"><%= item %></button>
+    <!-- 2C: Budget, Timeline & Site Visit -->
+    <div class="rounded-lg border border-slate-200/80 bg-white p-3.5 space-y-3.5">
+      <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Budget, Timeline &amp; Site Visit</p>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+        <% _chipFieldGroups.planning.forEach(function(f) { %>
+        <div class="space-y-1.5" data-preset-block="<%= f.key %>">
+          <div class="flex items-center justify-between gap-2">
+            <label for="<%= _prefix %>_<%= f.name %>" class="text-[12px] font-semibold text-slate-700"><%= f.label %></label>
+            <button type="button" data-preset-toggle="<%= f.key %>" class="text-[11px] font-semibold text-blue-600 hover:text-blue-800 transition shrink-0"><%= f.addBtn %></button>
+          </div>
+          <input id="<%= _prefix %>_<%= f.name %>" type="text" name="<%= f.name %>" value="<%= _vals[f.name] || '' %>" placeholder="<%= f.placeholder %>" class="<%= inputCls(f.name) %>">
+          <div class="flex flex-wrap gap-1.5" data-preset-list="<%= f.key %>" data-target-input="<%= _prefix %>_<%= f.name %>" data-mode="<%= f.mode %>">
+            <% _presets[f.key].forEach(function(item) { %>
+              <button type="button" data-preset-chip data-value="<%= item %>" class="px-2 py-0.5 rounded-md border text-[10.5px] font-medium transition cursor-pointer border-slate-200 bg-white text-slate-600 hover:bg-slate-100 hover:text-slate-900"><%= item %></button>
+            <% }); %>
+          </div>
+          <div class="hidden flex items-center gap-2 pt-0.5" data-preset-adder="<%= f.key %>">
+            <input type="text" maxlength="60" placeholder="<%= f.addPlaceholder %>" data-preset-input="<%= f.key %>" class="flex-1 px-2.5 py-1.5 border border-blue-200 bg-white rounded-md text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-500">
+            <button type="button" data-preset-save="<%= f.key %>" class="px-3 py-1.5 rounded-md bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 transition shrink-0">Save</button>
+            <button type="button" data-preset-cancel="<%= f.key %>" class="px-2 py-1.5 rounded-md text-slate-500 text-xs hover:text-slate-800 transition shrink-0">Cancel</button>
+          </div>
+        </div>
         <% }); %>
-      </div>
-      <div class="hidden flex items-center gap-2 pt-0.5" data-preset-adder="project_types">
-        <input type="text" maxlength="60" placeholder="New project type (e.g. Boutique Hotel)" data-preset-input="project_types" class="flex-1 px-2.5 py-1.5 border border-blue-200 bg-white rounded-md text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-500">
-        <button type="button" data-preset-save="project_types" class="px-3 py-1.5 rounded-md bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 transition shrink-0">Save</button>
-        <button type="button" data-preset-cancel="project_types" class="px-2 py-1.5 rounded-md text-slate-500 text-xs hover:text-slate-800 transition shrink-0">Cancel</button>
-      </div>
-    </div>
 
-    <!-- Site Area -->
-    <div class="space-y-2" data-preset-block="site_areas">
-      <div class="flex items-center justify-between gap-2">
-        <label for="<%= _prefix %>_site_area" class="text-[12px] font-semibold text-slate-700">Site Footprint Area</label>
-        <button type="button" data-preset-toggle="site_areas" class="text-[11px] font-semibold text-blue-600 hover:text-blue-800 transition">+ Add preset</button>
-      </div>
-      <input id="<%= _prefix %>_site_area" type="text" name="site_area" value="<%= _vals.site_area || '' %>" placeholder="e.g. 2,400 sq.ft" class="<%= inputCls('site_area') %>">
-      <div class="flex flex-wrap gap-1.5" data-preset-list="site_areas" data-target-input="<%= _prefix %>_site_area" data-mode="single">
-        <% _presets.site_areas.forEach(function(item) { %>
-          <button type="button" data-preset-chip data-value="<%= item %>" class="px-2.5 py-1 rounded-md border text-[11px] font-medium transition cursor-pointer border-slate-200 bg-white text-slate-600 hover:bg-slate-100 hover:text-slate-900"><%= item %></button>
-        <% }); %>
-      </div>
-      <div class="hidden flex items-center gap-2 pt-0.5" data-preset-adder="site_areas">
-        <input type="text" maxlength="60" placeholder="New area size (e.g. 6,500 sq.ft)" data-preset-input="site_areas" class="flex-1 px-2.5 py-1.5 border border-blue-200 bg-white rounded-md text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-500">
-        <button type="button" data-preset-save="site_areas" class="px-3 py-1.5 rounded-md bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 transition shrink-0">Save</button>
-        <button type="button" data-preset-cancel="site_areas" class="px-2 py-1.5 rounded-md text-slate-500 text-xs hover:text-slate-800 transition shrink-0">Cancel</button>
-      </div>
-    </div>
-
-    <div class="grid grid-cols-1 gap-3.5">
-      <div>
-        <label for="<%= _prefix %>_site_location" class="text-[12px] font-semibold text-slate-700 block mb-1">Site Location <span class="text-[10.5px] font-normal text-slate-400">(optional)</span></label>
-        <input id="<%= _prefix %>_site_location" type="text" name="site_location" value="<%= _vals.site_location || '' %>" placeholder="Plot / sector / landmark / city" class="<%= inputCls('site_location') %>">
-      </div>
-    </div>
-
-    <!-- Site Facing / Direction -->
-    <div class="space-y-2" data-preset-block="site_directions">
-      <div class="flex items-center justify-between gap-2">
-        <label for="<%= _prefix %>_site_direction" class="text-[12px] font-semibold text-slate-700">Site Facing / Direction</label>
-        <button type="button" data-preset-toggle="site_directions" class="text-[11px] font-semibold text-blue-600 hover:text-blue-800 transition">+ Add preset</button>
-      </div>
-      <input id="<%= _prefix %>_site_direction" type="text" name="site_direction" value="<%= _vals.site_direction || '' %>" placeholder="e.g. North-East Facing" class="<%= inputCls('site_direction') %>">
-      <div class="flex flex-wrap gap-1.5" data-preset-list="site_directions" data-target-input="<%= _prefix %>_site_direction" data-mode="single">
-        <% _presets.site_directions.forEach(function(item) { %>
-          <button type="button" data-preset-chip data-value="<%= item %>" class="px-2.5 py-1 rounded-md border text-[11px] font-medium transition cursor-pointer border-slate-200 bg-white text-slate-600 hover:bg-slate-100 hover:text-slate-900"><%= item %></button>
-        <% }); %>
-      </div>
-      <div class="hidden flex items-center gap-2 pt-0.5" data-preset-adder="site_directions">
-        <input type="text" maxlength="60" placeholder="New direction (e.g. Corner North-East)" data-preset-input="site_directions" class="flex-1 px-2.5 py-1.5 border border-blue-200 bg-white rounded-md text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-500">
-        <button type="button" data-preset-save="site_directions" class="px-3 py-1.5 rounded-md bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 transition shrink-0">Save</button>
-        <button type="button" data-preset-cancel="site_directions" class="px-2 py-1.5 rounded-md text-slate-500 text-xs hover:text-slate-800 transition shrink-0">Cancel</button>
+        <div class="sm:col-span-2">
+          <label for="<%= _prefix %>_site_visit_date" class="text-[12px] font-semibold text-slate-700 block mb-1">Preferred / Scheduled Site Visit Date <span class="text-[10.5px] font-normal text-slate-400">(optional)</span></label>
+          <input id="<%= _prefix %>_site_visit_date" type="date" name="site_visit_date" value="<%= _vals.site_visit_date || '' %>" class="w-full sm:w-56 px-3 py-2 border border-slate-200 bg-white rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-500 transition">
+          <p data-err-for="site_visit_date" class="text-[11px] text-red-600 mt-1 <%= fieldErr('site_visit_date') ? '' : 'hidden' %>"><%= fieldErr('site_visit_date') %></p>
+        </div>
       </div>
     </div>
   </section>
@@ -177,7 +271,7 @@ function inputCls(k) {
       <span class="w-6 h-6 rounded-md bg-slate-900 text-white text-[11px] font-bold flex items-center justify-center shrink-0">3</span>
       <div>
         <h4 class="text-xs font-bold uppercase tracking-wider text-slate-800">Requirements &amp; Site Reference</h4>
-        <p class="text-[11px] text-slate-500">Tap tags to toggle common requirements inside the notes field.</p>
+        <p class="text-[11px] text-slate-500">Tap style/requirement tags to toggle them in the notes field.</p>
       </div>
     </div>
 
@@ -188,7 +282,7 @@ function inputCls(k) {
       </div>
       <div class="flex flex-wrap gap-1.5" data-preset-list="note_tags" data-target-input="<%= _prefix %>_notes" data-mode="multi">
         <% _presets.note_tags.forEach(function(item) { %>
-          <button type="button" data-preset-chip data-value="<%= item %>" class="px-2.5 py-1 rounded-md border text-[11px] font-medium transition cursor-pointer border-slate-200 bg-white text-slate-600 hover:bg-slate-100 hover:text-slate-900"><%= item %></button>
+          <button type="button" data-preset-chip data-value="<%= item %>" class="px-2 py-0.5 rounded-md border text-[10.5px] font-medium transition cursor-pointer border-slate-200 bg-white text-slate-600 hover:bg-slate-100 hover:text-slate-900"><%= item %></button>
         <% }); %>
       </div>
       <div class="hidden flex items-center gap-2 pt-0.5" data-preset-adder="note_tags">
@@ -196,7 +290,7 @@ function inputCls(k) {
         <button type="button" data-preset-save="note_tags" class="px-3 py-1.5 rounded-md bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 transition shrink-0">Save</button>
         <button type="button" data-preset-cancel="note_tags" class="px-2 py-1.5 rounded-md text-slate-500 text-xs hover:text-slate-800 transition shrink-0">Cancel</button>
       </div>
-      <textarea id="<%= _prefix %>_notes" name="notes" rows="3" placeholder="Client style preferences, Vaastu notes, timeline expectations..." class="w-full px-3 py-2 border border-slate-200 bg-white rounded-lg text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-500 transition"><%= _vals.notes || '' %></textarea>
+      <textarea id="<%= _prefix %>_notes" name="notes" rows="3" placeholder="Client style preferences, Vaastu notes, special constraints, timeline expectations..." class="w-full px-3 py-2 border border-slate-200 bg-white rounded-lg text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-500 transition"><%= _vals.notes || '' %></textarea>
     </div>
 
     <div>
@@ -318,7 +412,7 @@ function inputCls(k) {
         btn.type = 'button';
         btn.dataset.presetChip = '';
         btn.dataset.value = clean;
-        btn.className = 'px-2.5 py-1 rounded-md border text-[11px] font-medium transition cursor-pointer border-slate-200 bg-white text-slate-600 hover:bg-slate-100 hover:text-slate-900';
+        btn.className = 'px-2 py-0.5 rounded-md border text-[10.5px] font-medium transition cursor-pointer border-slate-200 bg-white text-slate-600 hover:bg-slate-100 hover:text-slate-900';
         btn.textContent = clean;
         listEl.appendChild(btn);
         attachChipHandler(btn, listEl);
@@ -485,6 +579,8 @@ function inputCls(k) {
       if (val && (digits.length < 10 || digits.length > 15)) return 'Alternate number must be 10 to 15 digits.';
     } else if (name === 'email') {
       if (val && !emailRe.test(val)) return 'Enter a valid email address (e.g. name@domain.com).';
+    } else if (name === 'site_visit_date') {
+      if (val && !/^\d{4}-\d{2}-\d{2}$/.test(val)) return 'Enter a valid visit date.';
     } else if (name === 'dimensions_photo') {
       var file = input.files && input.files[0];
       if (file) {
@@ -495,11 +591,11 @@ function inputCls(k) {
     return '';
   }
 
-  var fields = ['first_name', 'last_name', 'mobile', 'alt_mobile', 'email', 'dimensions_photo'];
+  var fields = ['first_name', 'last_name', 'mobile', 'alt_mobile', 'email', 'site_visit_date', 'dimensions_photo'];
   fields.forEach(function(name) {
     var input = form.querySelector('[name="' + name + '"]');
     if (!input) return;
-    input.addEventListener(name === 'dimensions_photo' ? 'change' : 'blur', function() {
+    input.addEventListener(name === 'dimensions_photo' || name === 'site_visit_date' ? 'change' : 'blur', function() {
       setErr(name, validateField(name));
     });
     if (name !== 'dimensions_photo') {
